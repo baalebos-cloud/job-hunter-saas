@@ -30,6 +30,54 @@ class HRJobPost(BaseModel):
     category: Optional[str] = "Software Engineer"
     url: Optional[str] = None  # Application URL / company careers page
     application_form: Optional[dict] = None  # what applicants are asked (jobs without url only)
+    department_id: Optional[int] = None
+    office_id: Optional[int] = None
+    employment_type: Optional[str] = None     # Full-time | Part-time | Contract | Internship | Temporary
+    openings: Optional[int] = None
+    status: Optional[str] = "open"            # draft | open
+
+
+class HRJobUpdate(BaseModel):
+    """Edit an employer job: only the fields sent are changed."""
+    title: Optional[str] = None
+    location: Optional[str] = None
+    description: Optional[str] = None
+    salary_range: Optional[str] = None
+    work_type: Optional[str] = None
+    category: Optional[str] = None
+    department_id: Optional[int] = None
+    office_id: Optional[int] = None
+    employment_type: Optional[str] = None
+    openings: Optional[int] = None
+    status: Optional[str] = None              # draft | open | closed
+
+
+def _job_fields(db: Session, member: "Member", body) -> dict:
+    """Validated organisation fields from a post or edit (department, office, type, openings, status)."""
+    from backend.app.models.company import EMPLOYMENT_TYPES, JOB_STATUSES, Department, Office
+    out = {}
+    sent = body.model_fields_set
+    for field, model in (('department_id', Department), ('office_id', Office)):
+        if field in sent:
+            value = getattr(body, field)
+            if value is not None and not db.query(model).filter(model.id == value, model.company_id == member.company.id).first():
+                raise HTTPException(400, f'Choose a {"department" if model is Department else "office"} from your company settings.')
+            out[field] = value
+    if 'employment_type' in sent:
+        value = body.employment_type
+        if value is not None and value not in EMPLOYMENT_TYPES:
+            raise HTTPException(400, f'Employment type must be one of: {", ".join(EMPLOYMENT_TYPES)}.')
+        out['employment_type'] = value
+    if 'openings' in sent:
+        value = body.openings
+        if value is not None and not 1 <= value <= 999:
+            raise HTTPException(400, 'Openings must be between 1 and 999.')
+        out['openings'] = value
+    if 'status' in sent and body.status is not None:
+        if body.status not in JOB_STATUSES:
+            raise HTTPException(400, 'Status must be draft, open or closed.')
+        out['job_status'] = body.status
+    return out
 
 
 def _checked_form(raw):
@@ -52,6 +100,9 @@ def post_job(
     scraped copy of the same role is closed so candidates see the employer's own."""
     from backend.app.utils.global_scraper import _keyed, dedupe_key
     hr_user = member.user
+    fields = _job_fields(db, member, job)
+    if fields.get('job_status') == 'closed':
+        raise HTTPException(400, 'A new job can be saved as a draft or opened, not closed.')
     form = _checked_form(job.application_form)
     company = job.company or member.company.name or hr_user.company_name or "Company"
     key = dedupe_key(job.title, company, job.location)
@@ -82,10 +133,14 @@ def post_job(
         hr_user_id=hr_user.id,
         company_id=member.company.id,
         scraped_at=datetime.utcnow(),
+        **{'job_status': 'open', **fields},
     )
+    new_job.is_active = new_job.job_status == 'open'     # drafts are not on the job board
     db.add(new_job)
     db.commit()
     db.refresh(new_job)
+    from backend.app.services.job_plan import ensure_plan
+    ensure_plan(db, new_job, member.company)
     return {"message": "Job posted successfully", "job_id": new_job.id, "job": new_job}
 
 
@@ -94,10 +149,45 @@ def my_posted_jobs(
     db: Session = Depends(get_db),
     member: Member = Depends(member_for)
 ):
-    """The company's jobs this person can see (hiring-team jobs only for hiring managers and interviewers)."""
-    jobs = visible_jobs(db, member).order_by(Job.scraped_at.desc()).all()
+    """The company's jobs this person can see (hiring-team jobs only for hiring managers and interviewers),
+    each with its department, office, status and how many active applicants sit in each stage."""
+    from backend.app.models.company import Department, Office
     from backend.app.services.application_form import form_of
-    return [{**{c.name: getattr(j, c.name) for c in Job.__table__.columns}, "application_form": form_of(j)} for j in jobs]
+    from backend.app.services.job_plan import counts, ensure_plan
+    jobs = visible_jobs(db, member).order_by(Job.scraped_at.desc()).all()
+    plans = {j.id: ensure_plan(db, j, member.company) for j in jobs}
+    per_stage = counts(db, list(plans))
+    names = {}
+    for model in (Department, Office):
+        names[model] = dict(db.query(model.id, model.name).filter(model.company_id == member.company.id).all())
+    return [{**{c.name: getattr(j, c.name) for c in Job.__table__.columns}, "application_form": form_of(j),
+             "department": names[Department].get(j.department_id), "office": names[Office].get(j.office_id),
+             "pipeline": [{"id": s.id, "name": s.name, "kind": s.kind, "count": per_stage.get(j.id, {}).get(s.id, 0)}
+                          for s in plans[j.id]]}
+            for j in jobs]
+
+
+@router.put("/jobs/{job_id}")
+def update_job(job_id: int, body: HRJobUpdate, db: Session = Depends(get_db),
+               member: Member = Depends(require_permission('post_jobs'))):
+    """Edit a job's details or status. Only "open" jobs are on the job board and accept applications;
+    closing keeps every applicant in the pipeline."""
+    job = job_for(db, member, job_id)
+    if not job.posted_by_hr:
+        raise HTTPException(404, 'Job not found')
+    from backend.app.services.job_plan import ensure_plan
+    ensure_plan(db, job, member.company)
+    for field in ('title', 'location', 'description', 'salary_range', 'work_type', 'category'):
+        if field in body.model_fields_set:
+            value = getattr(body, field)
+            if field in ('title', 'location', 'description') and not (value or '').strip():
+                raise HTTPException(400, f'{field.capitalize()} can’t be empty.')
+            setattr(job, field, value.strip() if isinstance(value, str) else value)
+    for field, value in _job_fields(db, member, body).items():
+        setattr(job, field, value)
+    job.is_active = job.job_status == 'open'
+    db.commit()
+    return {"id": job.id, "job_status": job.job_status, "is_active": job.is_active}
 
 
 @router.put("/jobs/{job_id}/application-form")
@@ -129,7 +219,9 @@ def job_applications(
     member: Member = Depends(member_for)
 ):
     """See all applicants for a specific job."""
-    job_for(db, member, job_id)
+    job = job_for(db, member, job_id)
+    from backend.app.services.job_plan import ensure_plan
+    stage_names = {st.id: st.name for st in ensure_plan(db, job, member.company)}
 
     apps = db.query(Application).filter(
         Application.job_id == job_id
@@ -145,6 +237,8 @@ def job_applications(
             "career_track": a.user.career_track if a.user else None,
             "ats_score": a.ats_score,
             "status": a.status,
+            "stage_id": a.stage_id,
+            "stage": stage_names.get(a.stage_id),
             "applied_at": a.created_at,
             # What the candidate sent on Baalebos (None for older or external applications).
             "details": a.applicant_details,
@@ -186,8 +280,11 @@ def update_application_status(
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
-    _application_job(db, member, app)
+    job = _application_job(db, member, app)
+    from backend.app.services.job_plan import ensure_plan, stage_for_status
+    plan = ensure_plan(db, job, member.company)
     app.status = new_status
+    app.stage_id = stage_for_status(plan, new_status, app.stage_id)
     db.commit()
 
     # Notify applicant
@@ -219,6 +316,8 @@ def hr_dashboard(
 
     return {
         "total_jobs_posted": len(my_jobs),
+        # Jobs on the board and taking applications (drafts and closed jobs are not counted).
+        "open_jobs": sum(1 for j in my_jobs if (j.job_status or ('open' if j.is_active else 'closed')) == 'open'),
         "total_applications": total_apps,
         "interviews_scheduled": interviews,
         "company": member.company.name,
