@@ -9,6 +9,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta
 
+from sqlalchemy import Integer
+
 logger = logging.getLogger(__name__)
 
 EVENTS = {
@@ -43,6 +45,7 @@ EVENTS = {
     'legal.published': 'Legal document published',
     'admin.ip_blocked': 'Admin blocked an IP address',
     'admin.ip_unblocked': 'Admin unblocked an IP address',
+    'admin.ip_lockout_lifted': 'Admin lifted an automatic IP lockout',
     'admin.duplicate_dismissed': 'Admin marked accounts as not duplicates',
     'admin.exported': 'Admin exported data',
     'admin.jobs_cleared': 'Admin cleared scraped jobs',
@@ -139,6 +142,52 @@ def list_events(db, *, event: str | None = None, category: str | None = None, q:
     if before_id:
         query = query.filter(SecurityEvent.id < before_id)
     return [_serialize(e) for e in query.order_by(SecurityEvent.id.desc()).limit(max(1, min(limit, 500)))]
+
+
+def ip_review(db, ip: str, now: datetime | None = None) -> dict:
+    """Everything retained about one IP address: when it was seen, where from,
+    what it did, and which accounts it tried (for the owner's investigation)."""
+    from sqlalchemy import func
+    from backend.app.models.security_event import SecurityEvent
+    now = now or datetime.utcnow()
+    rows = db.query(SecurityEvent).filter(SecurityEvent.ip == ip, SecurityEvent.event != 'admin.security_viewed')
+    first, last = rows.with_entities(func.min(SecurityEvent.ts), func.max(SecurityEvent.ts)).one()
+    located = rows.filter(SecurityEvent.country.isnot(None)).order_by(SecurityEvent.id.desc()).first()
+    since = now - timedelta(hours=24)
+    by_event = dict(rows.with_entities(SecurityEvent.event, func.count(SecurityEvent.id))
+                    .group_by(SecurityEvent.event).all())
+    accounts = []
+    for email, failed, ok, last_seen, user_id in (
+            rows.filter(SecurityEvent.email.isnot(None), ~SecurityEvent.event.like('admin.%'))
+            .with_entities(SecurityEvent.email,
+                           func.sum(func.cast(SecurityEvent.event.in_(FAILURE_EVENTS), Integer)),
+                           func.sum(func.cast(SecurityEvent.event == 'login.success', Integer)),
+                           func.max(SecurityEvent.ts), func.max(SecurityEvent.user_id))
+            .group_by(SecurityEvent.email).order_by(func.max(SecurityEvent.ts).desc()).limit(50)):
+        accounts.append({'email': email, 'failed': int(failed or 0), 'signed_in': int(ok or 0),
+                         'last_seen': last_seen.isoformat() + 'Z', 'user_id': user_id, 'known': user_id is not None})
+    return {
+        'ip': ip,
+        'first_seen': first.isoformat() + 'Z' if first else None,
+        'last_seen': last.isoformat() + 'Z' if last else None,
+        'location': ', '.join(p for p in (located.city, located.region, located.country) if p) if located else None,
+        'failures_24h': rows.filter(SecurityEvent.ts >= since, SecurityEvent.event.in_(FAILURE_EVENTS)).count(),
+        'sign_ins': by_event.get('login.success', 0),
+        'failures': sum(by_event.get(e, 0) for e in FAILURE_EVENTS),
+        'sign_ups': by_event.get('signup', 0) + by_event.get('hr.signup', 0),
+        'rejected_sign_ups': by_event.get('signup.rejected', 0),
+        'accounts': accounts,
+        'events': [_serialize(e) for e in rows.order_by(SecurityEvent.id.desc()).limit(50)],
+        'retention_days': retention_days(),
+    }
+
+
+def recent_failed_emails(db, ip: str, seconds: int) -> list[str]:
+    from backend.app.models.security_event import SecurityEvent
+    since = datetime.utcnow() - timedelta(seconds=seconds)
+    return [e for (e,) in db.query(SecurityEvent.email).distinct()
+            .filter(SecurityEvent.ip == ip, SecurityEvent.ts >= since, SecurityEvent.event.in_(FAILURE_EVENTS),
+                    SecurityEvent.email.isnot(None))]
 
 
 def summary(db, now: datetime | None = None) -> dict:

@@ -55,8 +55,10 @@ def security_summary(db: Session = Depends(get_db), admin: User = Depends(requir
     from backend.app.services import admin_console, security_controls
     summary = security_events.summary(db)
     blocked = {b['ip'] for b in security_controls.blocked_ips(db) if b['active']}
+    from backend.app.core.rate_limit import ip_lockout_seconds
     for item in summary['suspicious_ips']:
         item['blocked'] = item['ip'] in blocked
+        item['locked_seconds'] = ip_lockout_seconds(item['ip'])
     now = datetime.utcnow()
     summary['active_sessions'] = (db.query(func.count(func.distinct(RefreshToken.family_id)))
                                   .filter(RefreshToken.revoked_at.is_(None), RefreshToken.expires_at > now).scalar() or 0)
@@ -126,6 +128,48 @@ def unblock_ip(ip: str, request: Request, db: Session = Depends(get_db), admin: 
         raise HTTPException(404, 'That IP address is not blocked.')
     security_events.record('admin.ip_unblocked', request, user=admin, details={'target_ip': ip})
     return {'message': f'{ip} unblocked'}
+
+
+def _valid_ip(ip: str) -> str:
+    import ipaddress
+    try:
+        return str(ipaddress.ip_address(ip.strip()))
+    except ValueError:
+        raise HTTPException(400, 'Enter a valid IPv4 or IPv6 address.')
+
+
+@router.get("/security/ips/{ip}")
+def review_ip(ip: str, request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """One IP address in full: history, accounts tried, manual block and automatic lockout."""
+    from backend.app.core.rate_limit import account_lockout_seconds, ip_lockout_seconds
+    from backend.app.services import security_controls
+    ip = _valid_ip(ip)
+    review = security_events.ip_review(db, ip)
+    for account in review['accounts']:
+        account['locked_seconds'] = account_lockout_seconds(account['email']) if account['failed'] else 0
+    review['block'] = next((b for b in security_controls.blocked_ips(db) if b['ip'] == ip and b['active']), None)
+    review['locked_seconds'] = ip_lockout_seconds(ip)
+    review['is_you'] = ip == _client_ip(request)
+    security_events.record('admin.security_viewed', request, user=admin, details={'filters': {'ip': ip}})
+    return review
+
+
+@router.delete("/security/ips/{ip}/lockout")
+def lift_ip_lockout(ip: str, request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Lift the automatic lockout (too many failed sign-ins) of an IP and the accounts it locked."""
+    from backend.app.core.rate_limit import LOGIN_LOCKOUT_SECONDS, clear_lockout, ip_lockout_seconds
+    ip = _valid_ip(ip)
+    emails = security_events.recent_failed_emails(db, ip, LOGIN_LOCKOUT_SECONDS)
+    locked = ip_lockout_seconds(ip)
+    clear_lockout(ip, emails)
+    security_events.record('admin.ip_lockout_lifted', request, user=admin,
+                           details={'target_ip': ip, 'was_locked': bool(locked), 'accounts_unlocked': len(emails)})
+    return {'message': f'Automatic lockout lifted for {ip}', 'accounts_unlocked': len(emails)}
+
+
+def _client_ip(request: Request) -> str:
+    from backend.app.core.client_ip import client_ip
+    return client_ip(request)
 
 
 # ── Overview ──────────────────────────────────────────────────────────────────

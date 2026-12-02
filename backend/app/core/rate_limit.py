@@ -17,6 +17,7 @@ from backend.app.core.kv_store import safe_call
 LOGIN_MAX_FAILURES_PER_IP = 10
 LOGIN_MAX_FAILURES_PER_EMAIL = 5
 LOGIN_LOCKOUT_SECONDS = 300
+LOCKOUT_SCOPES = ('login', 'hr', 'admin')
 
 
 def _email_key(email: str) -> str:
@@ -57,3 +58,30 @@ class LoginGuard:
     def success(self, ip: str, email: str):
         # Clear the account counter; the IP counter keeps limiting sprays.
         safe_call('delete', self._keys(ip, email)[1])
+
+
+# ── Automatic lockouts, for the owner console ────────────────────────────────
+
+def _remaining(key: str, limit: int) -> int:
+    count, oldest = safe_call('window_count', key, LOGIN_LOCKOUT_SECONDS)
+    if count < limit:
+        return 0
+    return max(1, int(LOGIN_LOCKOUT_SECONDS - (time.time() - oldest)))
+
+
+def ip_lockout_seconds(ip: str) -> int:
+    """Seconds left on the automatic sign-in lockout of this IP in any portal (0 = not locked)."""
+    return max((_remaining(f'bf:{s}:ip:{ip}', LOGIN_MAX_FAILURES_PER_IP) for s in LOCKOUT_SCOPES), default=0)
+
+
+def account_lockout_seconds(email: str) -> int:
+    """Seconds left on the automatic lockout of this account (too many wrong passwords)."""
+    return max((_remaining(f'bf:{s}:email:{_email_key(email)}', LOGIN_MAX_FAILURES_PER_EMAIL)
+                for s in LOCKOUT_SCOPES), default=0)
+
+
+def clear_lockout(ip: str, emails=()) -> None:
+    """Lift the automatic lockout of an IP and of the accounts it was locking out."""
+    keys = [f'bf:{s}:ip:{ip}' for s in LOCKOUT_SCOPES]
+    keys += [f'bf:{s}:email:{_email_key(e)}' for s in LOCKOUT_SCOPES for e in emails if e]
+    safe_call('delete', *keys)

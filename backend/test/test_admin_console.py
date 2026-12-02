@@ -535,3 +535,47 @@ def test_employer_signup_accepts_empty_optional_fields_sent_as_null(env):
     assert r.status_code == 200, r.text
     user = env.db.query(User).filter_by(email='people@acme-hiring.example').one()
     assert user.hr_job_title == 'HR Manager' and (user.country or '') == ''
+
+
+# ── IP review and automatic lockouts ──────────────────────────────────────────
+
+def _real_lockouts(monkeypatch):
+    from backend.app.core.kv_store import MemoryStore
+    store = MemoryStore()
+    monkeypatch.setattr('backend.app.core.rate_limit.safe_call',
+                        lambda method, *args, default=None: getattr(store, method)(*args))
+
+
+def test_admin_reviews_an_ip_and_lifts_its_automatic_lockout(env, monkeypatch):
+    from backend.app import main
+    _real_lockouts(monkeypatch)
+    monkeypatch.setitem(main.RATE_LIMITS, '/api/v1/auth/login', (100, 60))   # isolate the lockout from the burst limit
+    user(env, 'cand@example.org')
+    spray = '203.0.113.90'
+    for i in range(10):          # 10 wrong passwords from one address locks it
+        login(env, 'cand@example.org' if i < 3 else f'nobody{i}@example.org', ip=spray, password='wrong')
+    assert login(env, 'cand@example.org', ip=spray).status_code == 429
+
+    summary = env.client.get('/api/v1/admin/security/summary', headers=owner(env)).json()
+    row = next(s for s in summary['suspicious_ips'] if s['ip'] == spray)
+    assert row['locked_seconds'] > 0 and row['blocked'] is False
+
+    review = env.client.get(f'/api/v1/admin/security/ips/{spray}', headers=owner(env)).json()
+    assert review['locked_seconds'] > 0 and review['block'] is None
+    assert review['failures'] >= 10 and review['first_seen'] and review['events']
+    tried = {a['email']: a for a in review['accounts']}
+    assert tried['cand@example.org']['known'] and tried['cand@example.org']['failed'] == 4   # 3 wrong passwords + 1 refused while locked
+    assert tried['nobody5@example.org']['known'] is False
+
+    r = env.client.delete(f'/api/v1/admin/security/ips/{spray}/lockout', headers=owner(env))
+    assert r.status_code == 200 and r.json()['accounts_unlocked'] >= 1
+    assert login(env, 'cand@example.org', ip=spray).status_code == 200
+    assert events(env, 'admin.ip_lockout_lifted')[-1].details['target_ip'] == spray
+
+
+def test_ip_review_shows_a_manual_block_and_rejects_bad_input(env):
+    env.client.post('/api/v1/admin/security/blocked-ips', json={'ip': '203.0.113.91', 'reason': 'spray'}, headers=owner(env))
+    review = env.client.get('/api/v1/admin/security/ips/203.0.113.91', headers=owner(env)).json()
+    assert review['block']['reason'] == 'spray' and review['locked_seconds'] == 0
+    assert env.client.get('/api/v1/admin/security/ips/not-an-ip', headers=owner(env)).status_code == 400
+    assert env.client.get('/api/v1/admin/security/ips/203.0.113.91').status_code in (401, 403)

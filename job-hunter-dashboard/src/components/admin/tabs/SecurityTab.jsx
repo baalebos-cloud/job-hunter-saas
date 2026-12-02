@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Ban, CheckCircle2, Download, Search } from 'lucide-react';
 import { adminDelete, adminGet, adminPost, ago, device, downloadCsv, eventTone, message, num, when } from '../adminApi';
+import IpReview from '../IpReview';
 import MfaSetup from '../MfaSetup';
 import SignupRules from '../SignupRules';
 import { Banner, Button, Chip, Empty, SectionHeader, Segmented, Stat, Td, Th, card } from '../ui';
@@ -45,6 +46,7 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [reviewing, setReviewing] = useState(null);
 
   const load = useCallback(async (f, before = null) => {
     setLoading(true); setError('');
@@ -106,12 +108,14 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
               <thead><tr><Th>IP address</Th><Th>Location</Th><Th>Failures</Th><Th>Accounts tried</Th><Th>Last seen</Th><Th right>Action</Th></tr></thead>
               <tbody>{summary.suspicious_ips.map(s => (
                 <tr key={s.ip}>
-                  <Td className="font-mono">{s.ip}</Td><Td>{s.country || '—'}</Td>
+                  <Td><button type="button" onClick={() => setReviewing(s.ip)} className="font-mono text-slate-900 hover:text-emerald-700 hover:underline">{s.ip}</button>
+                    {s.locked_seconds > 0 && <div className="mt-1"><Chip tone="amber" title="Paused automatically after too many failed sign-ins">Auto-locked · {Math.ceil(s.locked_seconds / 60)} min</Chip></div>}</Td>
+                  <Td>{s.country || '—'}</Td>
                   <Td><Chip tone={s.failures >= 20 ? 'red' : 'amber'}>{s.failures}</Chip></Td>
                   <Td>{s.accounts}</Td><Td className="text-slate-500">{ago(s.last_seen)}</Td>
                   <Td className="text-right whitespace-nowrap space-x-1">
-                    <Button size="sm" onClick={() => { setQuery(''); apply({ ip: s.ip, q: '', category: '' }); }}>Investigate</Button>
-                    {blocked(s.ip) || s.blocked ? <Chip tone="red">Blocked</Chip>
+                    <Button size="sm" onClick={() => setReviewing(s.ip)}>Investigate</Button>
+                    {blocked(s.ip) || s.blocked ? <Button size="sm" onClick={() => unblock(s.ip)}>Unblock</Button>
                       : <Button size="sm" variant="danger" icon={Ban} onClick={() => blockIp(s.ip)}>Block IP</Button>}
                   </Td>
                 </tr>))}
@@ -149,7 +153,7 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
 
       <SignupRules notify={notify} confirm={confirm} />
 
-      <div className={`${card} overflow-hidden`}>
+      <div id="security-event-log" className={`${card} overflow-hidden scroll-mt-4`}>
         <SectionHeader title="Event log" subtitle={`Visible to admins only · every view is recorded · kept ${summary.retention_days} days`}>
           <Segmented options={CATEGORIES} value={filter.category} onChange={category => apply({ category })} />
           <form onSubmit={e => { e.preventDefault(); apply({ q: query.trim(), ip: '' }); }} className="relative">
@@ -175,7 +179,7 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
                 <Td className="text-slate-500 whitespace-nowrap" title={when(e.ts)}>{ago(e.ts)}</Td>
                 <Td><Chip tone={eventTone(e.event)}>{e.label}</Chip>{e.portal && <span className="ml-1.5 text-[10px] uppercase text-slate-400">{e.portal}</span>}</Td>
                 <Td>{e.email || '—'}</Td>
-                <Td>{e.ip ? <button type="button" onClick={() => { setQuery(''); apply({ ip: e.ip, q: '' }); }} className="font-mono text-[12.5px] text-slate-800 hover:text-emerald-700 hover:underline">{e.ip}</button> : '—'}</Td>
+                <Td>{e.ip ? <button type="button" onClick={() => setReviewing(e.ip)} title="Review this IP address" className="font-mono text-[12.5px] text-slate-800 hover:text-emerald-700 hover:underline">{e.ip}</button> : '—'}</Td>
                 <Td>{e.location || '—'}</Td>
                 <Td className="text-slate-500 whitespace-nowrap" title={e.user_agent || ''}>{device(e.user_agent)}</Td>
                 <Td className="text-slate-500 text-xs max-w-xs">{e.details ? Object.entries(e.details).filter(([, v]) => v && typeof v !== 'object')
@@ -192,6 +196,11 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
         )}
       </div>
 
+      {reviewing && (
+        <IpReview ip={reviewing} notify={notify} confirm={confirm} onChanged={reload} onClose={() => setReviewing(null)}
+          onShowInLog={() => { const ip = reviewing; setReviewing(null); setQuery(''); apply({ ip, q: '', category: '' });
+            document.getElementById('security-event-log')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+      )}
       <MfaSetup required />
     </div>
   );
