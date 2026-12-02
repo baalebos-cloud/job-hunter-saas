@@ -99,8 +99,8 @@ def _send_hr_verification_email(to_email: str, token: str, full_name: str, compa
     """Email to HR — asks them to verify their email first."""
     import os
     full_name, company_name = escape(full_name or ''), escape(company_name or '')
-    frontend = os.getenv("FRONTEND_URL", "https://baalebo.xyz")
-    verify_url = f"{frontend}/hr/verify?token={token}"
+    from backend.app.core.config import employer_url
+    verify_url = f"{employer_url()}/hr/verify?token={token}"
     html = f"""
     <!DOCTYPE html><html><head><meta charset="utf-8"></head>
     <body style="font-family:'Inter',Arial,sans-serif;background:#f8fafc;padding:40px 20px;">
@@ -182,7 +182,8 @@ def _send_admin_hr_notification(admin_emails: list[str], full_name: str, email: 
 def _send_hr_approval_email(to_email: str, full_name: str, company_name: str) -> bool:
     """Sent as soon as an admin approves the HR account."""
     import os
-    frontend = os.getenv("FRONTEND_URL", "https://baalebo.xyz")
+    from backend.app.core.config import employer_url
+    frontend = employer_url()
     full_name, company_name = escape(full_name or ''), escape(company_name or '')
     html = f"""
     <!DOCTYPE html><html><head><meta charset="utf-8"></head>

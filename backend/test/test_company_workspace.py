@@ -192,3 +192,27 @@ def test_only_admins_see_pending_invitations(client, db, sent):
     rec_view = client.get('/api/v1/hr/team', headers=headers('rec2@northwind.example')).json()
     assert any(m['status'] == 'invited' for m in admin_view['members']) and admin_view['can_manage']
     assert all(m['status'] == 'active' for m in rec_view['members']) and not rec_view['can_manage']
+
+
+def test_employer_emails_use_the_employer_address_when_it_is_set(monkeypatch):
+    """Invitation links follow EMPLOYER_URL; without it they stay on the main site."""
+    from backend.app.core import config
+    from backend.app.utils import email as email_util
+    sent_mail = []
+    monkeypatch.setattr(email_util, 'send_account_message', lambda to, subject, html, **kw: sent_mail.append(html))
+    row = CompanyMember(email='new@northwind.example', role='recruiter', company_id=1, email_canonical='new@northwind.example')
+    monkeypatch.setattr(config.settings, 'FRONTEND_URL', 'https://www.baalebo.xyz')
+    monkeypatch.setattr(config.settings, 'EMPLOYER_URL', '')
+    hr_team._send_invite('Ada', 'Northwind', row, 'tok123')
+    monkeypatch.setattr(config.settings, 'EMPLOYER_URL', 'https://employer.baalebo.xyz/')
+    hr_team._send_invite('Ada', 'Northwind', row, 'tok123')
+    assert 'https://www.baalebo.xyz/hr/join?token=tok123' in sent_mail[0]
+    assert 'https://employer.baalebo.xyz/hr/join?token=tok123' in sent_mail[1]
+
+
+def test_the_employer_address_may_call_the_api():
+    from backend.app.main import cors_origins
+    production = cors_origins(False, 'https://www.baalebo.xyz/', 'https://hire.example.com/')
+    assert 'https://employer.baalebo.xyz' in production and 'https://hire.example.com' in production
+    assert production.count('https://www.baalebo.xyz') == 1
+    assert all(o.startswith('http://') for o in cors_origins(True))

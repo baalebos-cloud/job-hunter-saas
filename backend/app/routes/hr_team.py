@@ -100,7 +100,8 @@ def _issue(row: CompanyMember) -> str:
 
 def _send_invite(inviter: str, company: str, row: CompanyMember, raw_token: str):
     from backend.app.utils import email
-    link = f"{settings.FRONTEND_URL.rstrip('/')}/hr/join?token={raw_token}"
+    from backend.app.core.config import employer_url
+    link = f"{employer_url()}/hr/join?token={raw_token}"
     role = ROLE_LABELS.get(row.role, row.role)
     html = f"""<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#fbfaf7;padding:32px 16px;color:#0b1324">
 <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e7e3da;border-radius:12px;padding:28px">
