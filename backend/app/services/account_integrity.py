@@ -6,13 +6,16 @@ account, so ``J.Doe+jobs@Gmail.com`` cannot register next to
 Gmail the dots removed and ``googlemail.com`` folded into ``gmail.com``.
 Disposable inbox providers are refused outright (a bundled list of ~10,000
 throwaway domains, plus domains whose mail servers belong to one, plus domains
-with no mail server at all). One new candidate account per network (IPv4
-address or IPv6 /64) and per browser device every 30 days; trusted networks
-(offices, schools) can be allow-listed by the owner. Free scans are shared by
-accounts that came from the same network or device, so a second account does
-not bring a second free allowance. Accounts that still look related (same canonical email from before
-this check existed, same phone number, several sign-ups from one IP) are
-grouped for the admin to review, reject or dismiss.
+with no mail server at all). One new candidate account per browser device
+every 30 days, and free scans are shared by accounts created on the same
+device, so a second account does not bring a second free allowance.
+
+A shared network is NOT treated as a duplicate: mobile carriers put thousands
+of subscribers behind one public IPv4 address (carrier-grade NAT), so
+unrelated people routinely sign up from the same IP. Network matches are only
+grouped for the admin to review (same canonical email, same phone number,
+several sign-ups from one IP), and a daily cap per IP stops bulk sign-ups;
+trusted networks (offices, schools) can be allow-listed to skip that cap.
 """
 from __future__ import annotations
 
@@ -43,9 +46,9 @@ FREE_EMAIL_DOMAINS = {
     'live.com', 'msn.com', 'icloud.com', 'me.com', 'aol.com', 'protonmail.com', 'proton.me', 'gmx.com',
     'zoho.com', 'mail.com', 'yandex.com', 'qq.com', '163.com',
 }
-SIGNUPS_PER_IP_PER_DAY = 5
+SIGNUPS_PER_IP_PER_DAY = 20     # generous: one carrier IP serves many real people
 SAME_IP_GROUP_MIN = 3          # accounts from one sign-up IP within a week
-ONE_ACCOUNT_DAYS = 30          # one new candidate account per network/device in this window
+ONE_ACCOUNT_DAYS = 30          # one new candidate account per device in this window
 BLOCKLIST_FILE = Path(__file__).resolve().parents[1] / 'data' / 'disposable_email_domains.txt'
 _DEVICE_ID = re.compile(r'^[A-Za-z0-9_-]{16,64}$')
 
@@ -189,40 +192,28 @@ def signup_fingerprint(request) -> dict:
 
 
 def recent_account_from(db, request):
-    """An account created from this network or device in the last 30 days, or None."""
-    from sqlalchemy import or_
-    from backend.app.core.client_ip import client_ip
+    """An account created on this browser device in the last 30 days, or None.
+
+    Only the device counts. The network does not: on carrier-grade NAT one
+    public IP is shared by many unrelated people."""
     from backend.app.models.user import User
-    ip = client_ip(request)
-    fp = signup_fingerprint(request)
-    conditions = []
-    if fp['signup_network'] and not is_trusted_network(db, ip):
-        conditions += [User.signup_network == fp['signup_network'], User.signup_ip == ip]
-    if fp['signup_device']:
-        conditions.append(User.signup_device == fp['signup_device'])
-    if not conditions:
+    device = signup_fingerprint(request)['signup_device']
+    if not device:
         return None, None
     since = datetime.utcnow() - timedelta(days=ONE_ACCOUNT_DAYS)
-    existing = (db.query(User).filter(or_(*conditions), User.created_at >= since, User.is_hr.isnot(True))
+    existing = (db.query(User).filter(User.signup_device == device, User.created_at >= since,
+                                      User.is_hr.isnot(True))
                 .order_by(User.created_at.asc()).first())
-    if existing is None:
-        return None, None
-    same_device = bool(fp['signup_device']) and existing.signup_device == fp['signup_device']
-    return existing, 'device' if same_device else 'network'
+    return (existing, 'device') if existing is not None else (None, None)
 
 
 def linked_accounts(db, user) -> list:
-    """Other candidate accounts created from the same network or device (never trusted networks)."""
-    from sqlalchemy import or_
+    """Other candidate accounts created on the same browser device (they share free scans)."""
     from backend.app.models.user import User
-    conditions = []
-    if user.signup_network and not is_trusted_network(db, user.signup_ip):
-        conditions.append(User.signup_network == user.signup_network)
-    if user.signup_device:
-        conditions.append(User.signup_device == user.signup_device)
-    if not conditions:
+    if not user.signup_device:
         return []
-    return db.query(User).filter(or_(*conditions), User.id != user.id, User.is_hr.isnot(True)).all()
+    return db.query(User).filter(User.signup_device == user.signup_device, User.id != user.id,
+                                 User.is_hr.isnot(True)).all()
 
 
 def find_account(db, email: str):
@@ -265,15 +256,15 @@ def check_new_signup(db, request, email: str, portal: str) -> str:
     if existing is not None:
         refuse(409, 'duplicate_account', 'An account already exists for this email address. '
                                          'Sign in, or use "Forgot password" to recover it.', existing_user_id=existing.id)
-    if portal == 'login':          # candidates: one new account per network/device per 30 days
+    if portal == 'login':          # candidates: one new account per device per 30 days
         earlier, how = recent_account_from(db, request)
         if earlier is not None:
-            refuse(409, f'duplicate_{how}', 'An account was already created from this '
-                   f'{"device" if how == "device" else "network"} in the last {ONE_ACCOUNT_DAYS} days. '
-                   'Sign in to that account instead, or use "Forgot password" to recover it. '
-                   f'If several people share this network (an office or school), contact {settings.SUPPORT_EMAIL}.',
+            refuse(409, f'duplicate_{how}', 'An account was already created on this device in the last '
+                   f'{ONE_ACCOUNT_DAYS} days. Sign in to that account instead, or use "Forgot password" to '
+                   f'recover it. If this is a shared computer, contact {settings.SUPPORT_EMAIL}.',
                    existing_user_id=earlier.id)
-    allowed, _ = hit(f'signup:ip:{client_ip(request)}', SIGNUPS_PER_IP_PER_DAY, 86400)
+    ip = client_ip(request)
+    allowed, _ = (True, 0) if is_trusted_network(db, ip) else hit(f'signup:ip:{ip}', SIGNUPS_PER_IP_PER_DAY, 86400)
     if not allowed:
         refuse(429, 'too_many_signups_from_ip', 'Too many accounts have been created from this network today. '
                                                 'Please try again tomorrow or contact support.')

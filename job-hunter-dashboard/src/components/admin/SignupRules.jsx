@@ -6,7 +6,7 @@ import { Banner, Button, SectionHeader, card } from './ui';
 
 const KINDS = {
   allowed_network: { title: 'Trusted networks', icon: Building2, placeholder: 'e.g. 102.89.33.0/24',
-    hint: 'Offices, schools or bootcamps where several people sign up from one network. Up to a /20 range.' },
+    hint: 'Offices, schools or bootcamps with many sign-ups a day from one network: skips the daily per-network cap. Up to a /20 range.' },
   blocked_domain: { title: 'Extra blocked email domains', icon: MailX, placeholder: 'e.g. newtempmail.io',
     hint: 'Temporary-email domains that are not on the built-in list yet.' },
 };
@@ -61,7 +61,7 @@ export default function SignupRules({ notify, confirm }) {
   };
   const remove = (rule) => confirm({
     title: `Remove ${rule.value}?`,
-    body: rule.kind === 'allowed_network' ? 'New sign-ups from this network go back to one account per 30 days.'
+    body: rule.kind === 'allowed_network' ? 'Sign-ups from this network go back under the daily per-network cap.'
       : 'Addresses at this domain can sign up again, unless the built-in list blocks them.',
     confirmLabel: 'Remove', tone: 'red',
     errorText: (err) => message(err, 'The rule could not be removed.'),
@@ -71,7 +71,7 @@ export default function SignupRules({ notify, confirm }) {
   return (
     <section className={`${card} overflow-hidden`} aria-label="Sign-up rules">
       <SectionHeader title="Sign-up rules"
-        subtitle={data ? `One new candidate account per network or device every ${data.one_account_days} days · ${data.bundled_blocked_domains.toLocaleString()} temporary-email domains blocked automatically · free scans are shared by accounts from the same network or device`
+        subtitle={data ? `One new candidate account per device every ${data.one_account_days} days · shared mobile networks are not blocked · ${data.bundled_blocked_domains.toLocaleString()} temporary-email domains blocked automatically · free scans are shared by accounts on the same device`
           : 'Loading…'} />
       {error && <div className="px-5"><Banner onClose={() => setError('')}>{error}</Banner></div>}
       {data && (
