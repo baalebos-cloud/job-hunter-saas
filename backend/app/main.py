@@ -256,22 +256,25 @@ def prometheus_metrics(request: Request, db: Session = Depends(get_db)):
 # --- CORS SETUP ---
 FRONTEND_URL = os.getenv("FRONTEND_URL", "")  # Set in Railway: https://baalebo.xyz
 
-if not IS_DEVELOPMENT:
+def cors_origins(development: bool, frontend_url: str = "", employer_url: str = "") -> list[str]:
+    """Browser origins allowed to call the API: the site, the employer portal and the Vercel app."""
+    if development:
+        return ["http://localhost:5173", "http://localhost:5174", "http://localhost:3000",
+                "http://127.0.0.1:5173", "http://127.0.0.1:5174"]
     origins = [
         "https://baalebo.xyz",
         "https://www.baalebo.xyz",
+        "https://employer.baalebo.xyz",       # employer portal
         "https://job-hunter-saas-six.vercel.app",
     ]
-    if FRONTEND_URL and FRONTEND_URL not in origins:
-        origins.append(FRONTEND_URL)
-else:
-    origins = [
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:3000",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",
-    ]
+    for extra in (frontend_url, employer_url):
+        extra = (extra or "").rstrip("/")
+        if extra and extra not in origins:
+            origins.append(extra)
+    return origins
+
+
+origins = cors_origins(IS_DEVELOPMENT, FRONTEND_URL, os.getenv("EMPLOYER_URL", ""))
 
 app.add_middleware(
     CORSMiddleware,

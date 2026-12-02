@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     # Help & support: new requests are alerted here and replies come from it.
     SUPPORT_EMAIL: str = "support@baalebo.xyz"
     FRONTEND_URL: str = "https://www.baalebo.xyz"
+    # Employer portal address (e.g. https://employer.baalebo.xyz). Empty = employer links use FRONTEND_URL.
+    EMPLOYER_URL: str = ""
     # Public https base of this API (e.g. https://api.baalebo.xyz). Optional:
     # enables Gmail/Outlook's one-click "Unsubscribe" button on job alerts.
     API_PUBLIC_URL: str = ""
@@ -98,3 +100,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def employer_url() -> str:
+    """Base address for links in employer emails (verification, approval, team invitations)."""
+    return (settings.EMPLOYER_URL or settings.FRONTEND_URL).rstrip('/')

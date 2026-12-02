@@ -26,6 +26,7 @@ import HRPortal from './components/hr/HRPortal'
 import HRSignup from './components/hr/HRSignup'
 import HRLogin from './components/hr/HRLogin'
 import HRJoin from './components/hr/HRJoin'
+import { employerRedirect, isEmployerHost } from './lib/hosts'
 import ProfilePage from './components/ProfilePage'
 import PricingPage from './components/PricingPage'
 import ReferralDashboard from './components/ReferralDashboard'
@@ -81,7 +82,8 @@ function RequireRole({ role, children }) {
   const hasAccess = role === 'admin' ? (profile?.is_admin || (profile?.permissions || []).some(p => CONSOLE.includes(p)))
     : role === 'governance' ? (profile?.permissions || []).some(p => GOVERNANCE.includes(p))
     : (profile?.is_admin || profile?.is_hr)
-  if (!hasAccess) return <Navigate to="/" replace />
+  // On the employer address, "/" opens the portal, so send people without access to sign-in instead.
+  if (!hasAccess) return <Navigate to={isEmployerHost() ? '/login' : '/'} replace />
 
   return children
 }
@@ -404,6 +406,12 @@ function App() {
     }
   }, [])
 
+  // Employer pages moved to the employer address: forward old www /hr/* links there.
+  const forwardTo = employerRedirect()
+  useEffect(() => { if (forwardTo) window.location.replace(forwardTo) }, [forwardTo])
+  if (forwardTo) return null
+  const employer = isEmployerHost()
+
   return (
     <HelmetProvider>
       <Router>
@@ -412,8 +420,8 @@ function App() {
         <Route path="/landing" element={<LandingPage />} />
 
         {/* ── Auth pages (no layout) ── */}
-        <Route path="/signup"          element={<Signup />} />
-        <Route path="/login"           element={<Login />} />
+        <Route path="/signup"          element={employer ? <HRSignup /> : <Signup />} />
+        <Route path="/login"           element={employer ? <HRLogin /> : <Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password"  element={<ResetPassword />} />
         <Route path="/verify-email"    element={<VerifyEmail />} />
@@ -426,11 +434,13 @@ function App() {
         <Route path="/hr/login"        element={<HRLogin />} />
         <Route path="/hr/signup"       element={<HRSignup />} />
         <Route path="/hr/join"         element={<HRJoin />} />
+        {employer && <Route path="/join" element={<HRJoin />} />}
         <Route path="/hr/verify"       element={<VerifyEmail />} />
 
         {/* ── Authenticated routes — wrapped in DashboardLayout ── */}
         <Route path="/" element={
-          token
+          employer ? <Navigate to="/hr" replace />
+          : token
             ? <DashboardLayout><OverviewPage /></DashboardLayout>
             : <LandingPage />
         } />
