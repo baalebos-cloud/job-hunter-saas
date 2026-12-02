@@ -121,12 +121,14 @@ def test_signup_rejects_duplicate_and_disposable_addresses(env):
     assert created.email_canonical == 'new.person@example.org' and created.signup_ip == '192.0.2.44'
 
 
-def test_signups_per_ip_are_capped(env):
+def test_signups_per_ip_are_capped(env, monkeypatch):
+    from backend.app import main
+    monkeypatch.setitem(main.RATE_LIMITS, '/api/v1/auth/signup', (100, 60))   # isolate the daily cap
     for i in range(account_integrity.SIGNUPS_PER_IP_PER_DAY):
         assert env.client.post('/api/v1/auth/signup', json={'email': f'p{i}@example.org', 'password': PASSWORD,
                                                             'full_name': 'P'},
                                headers={'X-Forwarded-For': '192.0.2.9'}).status_code == 201
-    r = env.client.post('/api/v1/auth/signup', json={'email': 'p9@example.org', 'password': PASSWORD, 'full_name': 'P'},
+    r = env.client.post('/api/v1/auth/signup', json={'email': 'one-too-many@example.org', 'password': PASSWORD, 'full_name': 'P'},
                         headers={'X-Forwarded-For': '192.0.2.9'})
     assert r.status_code == 429
 
@@ -424,38 +426,44 @@ def signup(env, email, ip=NG_IP, device=None, **extra):
                            headers=headers)
 
 
-def test_second_account_from_the_same_network_is_refused_for_30_days(env):
+def test_people_sharing_a_mobile_network_ip_can_each_sign_up(env):
+    # Carrier-grade NAT: unrelated people share one public IPv4 address.
     assert signup(env, 'first@example.org').status_code == 201
-    r = signup(env, 'second@example.org')
-    assert r.status_code == 409 and 'from this network' in r.json()['detail'] and 'support@' in r.json()['detail']
-    assert events(env, 'signup.rejected')[-1].details['reason'] == 'duplicate_network'
-    first = env.db.query(User).filter_by(email='first@example.org').one()
-    assert first.signup_network == NG_IP
-    first.created_at = datetime.utcnow() - timedelta(days=31); env.db.commit()
     assert signup(env, 'second@example.org').status_code == 201
-
-
-def test_ipv6_addresses_in_one_64_count_as_one_network(env):
     assert signup(env, 'a@example.org', ip='2c0f:2a80:1:2::10').status_code == 201
-    assert signup(env, 'b@example.org', ip='2c0f:2a80:1:2:ffff::1').status_code == 409
-    assert signup(env, 'c@example.org', ip='2c0f:2a80:1:3::1').status_code == 201
+    assert signup(env, 'b@example.org', ip='2c0f:2a80:1:2:ffff::1').status_code == 201
+    assert env.db.query(User).filter_by(email='first@example.org').one().signup_network == NG_IP
+
+
+def test_same_network_accounts_do_not_share_free_scans(env):
+    from backend.app.dependencies.plan_guard import shared_free_scans
+    assert signup(env, 'one@example.org').status_code == 201
+    assert signup(env, 'two@example.org').status_code == 201
+    two = env.db.query(User).filter_by(email='two@example.org').one()
+    assert shared_free_scans(env.db, two) == 0
 
 
 def test_same_device_on_another_network_is_refused_and_the_raw_id_is_not_stored(env):
     device = 'dev_' + secrets.token_hex(12)
     assert signup(env, 'home@example.org', device=device).status_code == 201
     r = signup(env, 'office@example.org', ip='41.58.10.20', device=device)
-    assert r.status_code == 409 and 'from this device' in r.json()['detail']
+    assert r.status_code == 409 and 'on this device' in r.json()['detail'] and 'support@' in r.json()['detail']
+    assert events(env, 'signup.rejected')[-1].details['reason'] == 'duplicate_device'
     stored = env.db.query(User).filter_by(email='home@example.org').one().signup_device
     assert stored and device not in stored and len(stored) == 64
+    home = env.db.query(User).filter_by(email='home@example.org').one()
+    home.created_at = datetime.utcnow() - timedelta(days=31); env.db.commit()
+    assert signup(env, 'office@example.org', ip='41.58.10.20', device=device).status_code == 201
 
 
-def test_trusted_network_allows_several_accounts(env):
+def test_trusted_network_skips_the_daily_cap(env, monkeypatch):
+    from backend.app import main
+    monkeypatch.setitem(main.RATE_LIMITS, '/api/v1/auth/signup', (100, 60))   # isolate the daily cap
     r = env.client.post('/api/v1/admin/signup-rules', headers=owner(env),
                         json={'kind': 'allowed_network', 'value': '102.89.33.0/24', 'note': 'University of Lagos lab'})
     assert r.status_code == 201
-    for name in ('s1', 's2', 's3'):
-        assert signup(env, f'{name}@example.org').status_code == 201
+    for i in range(account_integrity.SIGNUPS_PER_IP_PER_DAY + 2):
+        assert signup(env, f's{i}@example.org').status_code == 201
 
 
 @pytest.mark.parametrize('value, ok', [('0.0.0.0/0', False), ('102.0.0.0/8', False), ('102.89.32.0/20', True),
