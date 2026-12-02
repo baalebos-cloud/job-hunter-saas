@@ -13,7 +13,7 @@ expire after ``INVITE_DAYS``.
 """
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
 
 from backend.app.database import Base
 
@@ -21,6 +21,13 @@ ROLES = ('admin', 'recruiter', 'hiring_manager', 'interviewer')
 JOB_ROLES = ('recruiter', 'coordinator', 'hiring_manager', 'interviewer')
 INVITE_DAYS = 7
 MAX_MEMBERS = 50          # people (active or invited) per company
+
+# Interview plans: every job starts from its company's default plan (or this one).
+DEFAULT_STAGES = ['Application review', 'Phone screen', 'Interview', 'Offer']
+STAGE_KINDS = ('review', 'interview', 'offer')       # first is always review, last always offer
+MAX_STAGES = 15
+JOB_STATUSES = ('draft', 'open', 'closed')
+EMPLOYMENT_TYPES = ('Full-time', 'Part-time', 'Contract', 'Internship', 'Temporary')
 
 
 class Company(Base):
@@ -34,6 +41,8 @@ class Company(Base):
     # Set when Baalebos approves the employer; teammates can only be invited after that.
     approved_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    # Names of the middle stages new jobs start with (first and last are fixed). None = DEFAULT_STAGES.
+    default_stages = Column(JSON, nullable=True)
 
 
 class CompanyMember(Base):
@@ -69,3 +78,33 @@ class JobTeamMember(Base):
     user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     role = Column(String(20), nullable=False)
     added_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class Department(Base):
+    __tablename__ = 'departments'
+    __table_args__ = (UniqueConstraint('company_id', 'name', name='uq_department_name'),)
+
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey('companies.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+
+
+class Office(Base):
+    __tablename__ = 'offices'
+    __table_args__ = (UniqueConstraint('company_id', 'name', name='uq_office_name'),)
+
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey('companies.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = Column(String(80), nullable=False)            # e.g. "Lagos", "London", "Remote"
+    country = Column(String(80), nullable=True)
+
+
+class InterviewStage(Base):
+    """One step of a job's interview plan, in order (position 0 = first)."""
+    __tablename__ = 'interview_stages'
+
+    id = Column(Integer, primary_key=True)
+    job_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = Column(String(60), nullable=False)
+    position = Column(Integer, nullable=False)
+    kind = Column(String(20), nullable=False, default='interview')   # review | interview | offer

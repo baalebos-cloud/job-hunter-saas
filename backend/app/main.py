@@ -16,6 +16,7 @@ from backend.app.routes import jobs, resume, auth, application, dashboard
 from backend.app.routes import admin as admin_router
 from backend.app.routes import hr as hr_router
 from backend.app.routes import hr_team as hr_team_router
+from backend.app.routes import hr_company as hr_company_router
 from backend.app.routes import billing as billing_router
 from backend.app.routes import referral as referral_router
 from backend.app.routes import hr_auth as hr_auth_router
@@ -297,6 +298,7 @@ app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboar
 app.include_router(admin_router.router,    prefix="/api/v1/admin",   tags=["Admin"])
 app.include_router(hr_router.router,       prefix="/api/v1/hr",      tags=["HR"])
 app.include_router(hr_team_router.router,  prefix="/api/v1/hr",      tags=["Employer workspace"])
+app.include_router(hr_company_router.router, prefix="/api/v1/hr",     tags=["Employer workspace"])
 app.include_router(billing_router.router,  prefix="/api/v1/billing",   tags=["Billing"])
 app.include_router(referral_router.router, prefix="/api/v1/referral",  tags=["Referral"])
 app.include_router(hr_auth_router.router,  prefix="/api/v1/hr-auth",   tags=["HR Auth"])

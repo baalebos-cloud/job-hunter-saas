@@ -28,6 +28,11 @@ class Job(Base):
     posted_by_hr = Column(Boolean, default=False)  # True = HR posted, False = scraped
     hr_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # HR who posted
     company_id = Column(Integer, ForeignKey("companies.id", ondelete="SET NULL"), nullable=True, index=True)  # employer workspace
+    # Employer jobs only (scraped jobs leave these empty). job_status drives is_active: only "open" is on the board.
+    job_status = Column(String(10), nullable=True)            # draft | open | closed
+    department_id = Column(Integer, ForeignKey("departments.id", ondelete="SET NULL"), nullable=True)
+    office_id = Column(Integer, ForeignKey("offices.id", ondelete="SET NULL"), nullable=True)
+    openings = Column(Integer, nullable=True)
     # Job board: one listing per role even when several boards carry it.
     dedupe_key = Column(String(300), nullable=True, index=True)   # normalised "title|company"
     skills = Column(JSON, nullable=True)                         # canonical skill names found in the posting

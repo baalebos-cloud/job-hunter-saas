@@ -3,11 +3,16 @@ import axios from 'axios';
 import {
   Briefcase, Users, CalendarCheck, Plus, MapPin, Wallet, Building2, Globe2, Trash2, Eye,
   FileText, BadgeCheck, CheckCircle2, AlertCircle, X, ExternalLink, ChevronLeft, Inbox, ClipboardList, ChevronDown, UsersRound,
+  Pencil, ListOrdered, Settings2,
 } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import ApplicationFormBuilder from './ApplicationFormBuilder';
 import TeamPanel from './TeamPanel';
 import HiringTeamDialog from './HiringTeamDialog';
+import JobDetailsFields from './JobDetailsFields';
+import InterviewPlanDialog from './InterviewPlanDialog';
+import EditJobDialog from './EditJobDialog';
+import CompanyPanel from './CompanyPanel';
 import { defaultApplicationForm, formProblems } from '../../lib/applicationForm';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
@@ -40,7 +45,10 @@ const NEW_STATUSES = new Set(['pending', 'submitted_internal', 'submitted_extern
 const stageId = status => (!status || NEW_STATUSES.has(status) ? 'pending' : status);
 const stage = status => STAGES.find(s => s.id === stageId(status)) || { id: status, label: status, cls: 'bg-slate-100 text-slate-700' };
 const workTypeLabel = id => WORK_TYPES.find(w => w.id === id)?.label || id;
-const EMPTY_FORM = { title: '', company: '', location: '', description: '', salary_range: '', work_type: 'remote', category: 'Software Engineer', url: '', application_form: null };
+const EMPTY_FORM = { title: '', company: '', location: '', description: '', salary_range: '', work_type: 'remote', category: 'Software Engineer', url: '', application_form: null,
+  department_id: null, office_id: null, employment_type: 'Full-time', openings: 1 };
+const JOB_STATUS = { open: ['Open', 'text-emerald-700'], draft: ['Draft', 'text-amber-700'], closed: ['Closed', 'text-slate-500'] };
+const statusOf = job => job.job_status || (job.is_active ? 'open' : 'closed');
 const answerText = (v) => (v == null || v === '' ? 'Not provided' : Array.isArray(v) ? v.join(', ') : v === 'yes' ? 'Yes' : v === 'no' ? 'No' : String(v));
 const isLink = (v) => typeof v === 'string' && v.startsWith('https://');
 
@@ -120,6 +128,10 @@ export default function HRPortal() {
   const [answerFilter, setAnswerFilter] = useState('');   // "label||yes" or ''
   const [workspace, setWorkspace] = useState(null);       // { company, role, role_label, permissions }
   const [hiringTeamJob, setHiringTeamJob] = useState(null);
+  const [company, setCompany] = useState(null);           // departments, offices, default plan
+  const [editJob, setEditJob] = useState(null);
+  const [planJob, setPlanJob] = useState(null);
+  const [jobFilter, setJobFilter] = useState({ status: 'open', department: '', office: '' });
 
   useEffect(() => {
     if (!localStorage.getItem('token')) { window.location.href = '/login'; return; }
@@ -127,6 +139,7 @@ export default function HRPortal() {
       .then(r => { setWorkspace(r.data); if (!r.data.permissions.post_jobs) setTab('my-jobs'); })
       // If this fails the portal shows every action; the API still enforces the person's role.
       .catch(() => setWorkspace({ permissions: { post_jobs: true, all_jobs: true, move_candidates: true, manage_team: false } }));
+    axios.get(`${API}/hr/company/settings`, { headers: h() }).then(r => setCompany(r.data)).catch(() => {});
     axios.get(`${API}/hr/dashboard`, { headers: h() })
       .then(r => {
         setDashboard(r.data);
@@ -142,6 +155,8 @@ export default function HRPortal() {
       const r = await axios.get(`${API}/hr/jobs`, { headers: h() });
       setMyJobs(r.data);
     } catch { /* the list simply stays empty */ }
+    // Keep the counters at the top in step with the list.
+    axios.get(`${API}/hr/dashboard`, { headers: h() }).then(r => setDashboard(r.data)).catch(() => {});
   };
 
   const loadApplications = async (jobId) => {
@@ -152,7 +167,7 @@ export default function HRPortal() {
     setTab('applications');
   };
 
-  const postJob = async (e) => {
+  const postJob = async (e, status = 'open') => {
     e.preventDefault();
     const appForm = form.application_form || defaultApplicationForm();
     const problems = form.url ? [] : formProblems(appForm);
@@ -160,8 +175,9 @@ export default function HRPortal() {
     setPosting(true);
     setNotice(null);
     try {
-      await axios.post(`${API}/hr/jobs`, { ...form, url: form.url || null, application_form: form.url ? null : appForm }, { headers: h() });
-      setNotice({ type: 'success', text: `“${form.title}” is live in the job feed.` });
+      await axios.post(`${API}/hr/jobs`, { ...form, status, url: form.url || null, application_form: form.url ? null : appForm }, { headers: h() });
+      setNotice({ type: 'success', text: status === 'draft' ? `“${form.title}” saved as a draft. Only your team can see it.` : `“${form.title}” is live in the job feed.` });
+      setJobFilter(f => ({ ...f, status }));
       setForm({ ...EMPTY_FORM, company: dashboard?.company || '' });
       setCategoryQuery(EMPTY_FORM.category);
       loadJobs();
@@ -241,6 +257,7 @@ export default function HRPortal() {
     { id: 'my-jobs', label: 'Job postings', icon: Briefcase, count: myJobs.length },
     { id: 'applications', label: 'Applicants', icon: Users, count: selectedJob ? applications.length : undefined },
     { id: 'team', label: 'Team', icon: UsersRound },
+    ...(can('manage_team') && company ? [{ id: 'company', label: 'Company', icon: Settings2 }] : []),
   ];
 
   return (
@@ -287,6 +304,15 @@ export default function HRPortal() {
         </div>
       )}
 
+      {editJob && (
+        <EditJobDialog job={editJob} company={company} onClose={() => setEditJob(null)}
+          onSaved={text => { setEditJob(null); setNotice({ type: 'success', text }); loadJobs(); }} />
+      )}
+      {planJob && (
+        <InterviewPlanDialog job={planJob} canEdit={can('post_jobs')} onClose={() => setPlanJob(null)}
+          onSaved={text => { setPlanJob(null); setNotice({ type: 'success', text }); loadJobs(); }} />
+      )}
+
       {hiringTeamJob && (
         <HiringTeamDialog job={hiringTeamJob} onClose={() => setHiringTeamJob(null)}
           onSaved={text => { setHiringTeamJob(null); setNotice({ type: 'success', text }); }} />
@@ -316,7 +342,7 @@ export default function HRPortal() {
 
       {/* KPIs */}
       <div className="grid sm:grid-cols-3 gap-4">
-        <Stat icon={Briefcase} label="Open roles" value={dashboard?.total_jobs_posted} tone="bg-emerald-50 text-emerald-700" />
+        <Stat icon={Briefcase} label="Open roles" value={dashboard?.open_jobs ?? dashboard?.total_jobs_posted} tone="bg-emerald-50 text-emerald-700" />
         <Stat icon={Users} label="Total applicants" value={dashboard?.total_applications} tone="bg-sky-50 text-sky-700" />
         <Stat icon={CalendarCheck} label="In interview" value={dashboard?.interviews_scheduled} tone="bg-violet-50 text-violet-700" />
       </div>
@@ -342,6 +368,10 @@ export default function HRPortal() {
       </div>
 
       {/* Post a job */}
+      {tab === 'company' && company && (
+        <CompanyPanel company={company} onChange={setCompany} onNotice={setNotice} />
+      )}
+
       {tab === 'team' && (
         <TeamPanel company={workspace?.company?.name || dashboard?.company} onNotice={setNotice} />
       )}
@@ -404,11 +434,17 @@ export default function HRPortal() {
                   <input id="job-location" required className={inputCls} placeholder="e.g. Lagos, Nigeria or Remote (EMEA)"
                     value={form.location} onChange={e => set('location', e.target.value)} />
                 </Field>
-                <Field label="Salary range" hint="Listings with pay attract more qualified applicants." htmlFor="job-salary">
-                  <input id="job-salary" className={inputCls} placeholder="e.g. ₦800k – ₦1.2M / month"
+                <Field label="Salary range" hint="Any currency or period. Listings with pay attract more qualified applicants." htmlFor="job-salary">
+                  <input id="job-salary" className={inputCls} placeholder="e.g. ₦800k – ₦1.2M / month, €60k / year, $45 / hour"
                     value={form.salary_range} onChange={e => set('salary_range', e.target.value)} />
                 </Field>
               </div>
+            </div>
+
+            <div className="p-6">
+              <h3 className="font-semibold text-slate-900">Team & openings</h3>
+              <p className="text-sm text-slate-500 mt-0.5">Where the role sits in your company. New jobs start with your default interview plan.</p>
+              <div className="mt-5"><JobDetailsFields value={form} onChange={setForm} company={company} idPrefix="job" /></div>
             </div>
 
             <div className="p-6">
@@ -443,6 +479,8 @@ export default function HRPortal() {
             <div className="p-6 flex flex-wrap items-center justify-end gap-3 bg-slate-50/60 rounded-b-2xl">
               <button type="button" onClick={() => { setForm({ ...EMPTY_FORM, company: dashboard?.company || '' }); setCategoryQuery(EMPTY_FORM.category); }}
                 className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100">Clear form</button>
+              <button type="button" disabled={posting} onClick={e => { const f = e.currentTarget.form; if (f.reportValidity()) postJob(e, 'draft'); }}
+                className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">Save as draft</button>
               <button type="submit" disabled={posting}
                 className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium px-5 py-2.5 disabled:opacity-60 disabled:cursor-not-allowed">
                 {posting ? 'Publishing…' : 'Publish job'}
@@ -476,8 +514,14 @@ export default function HRPortal() {
       )}
 
       {/* Job postings */}
-      {tab === 'my-jobs' && (
-        myJobs.length === 0 ? (
+      {tab === 'my-jobs' && (() => {
+        const byStatus = st => myJobs.filter(j => statusOf(j) === st);
+        const shownJobs = byStatus(jobFilter.status)
+          .filter(j => !jobFilter.department || String(j.department_id) === jobFilter.department)
+          .filter(j => !jobFilter.office || String(j.office_id) === jobFilter.office);
+        const selectCls = 'rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700';
+        const actionCls = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
+        if (myJobs.length === 0) return (
           <div className={`${card} border-dashed p-12 text-center`}>
             <div className="mx-auto w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center"><Briefcase size={22} /></div>
             <p className="font-medium text-slate-900 mt-4">No job postings yet</p>
@@ -486,46 +530,72 @@ export default function HRPortal() {
               <button onClick={() => setTab('post')} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium px-4 py-2.5"><Plus size={16} />Post a job</button>
             </>) : <p className="text-sm text-slate-500 mt-1">You’re not on the hiring team for any job yet. Ask your company admin to add you.</p>}
           </div>
-        ) : (
-          <div className={`${card} divide-y divide-slate-100`}>
-            {myJobs.map(job => (
-              <div key={job.id} className="p-5 flex flex-wrap items-center gap-4">
-                <div className="flex-1 min-w-[16rem]">
-                  <h3 className="font-semibold text-slate-900">{job.title}</h3>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-sm text-slate-500">
-                    <span className="inline-flex items-center gap-1.5"><Building2 size={14} />{job.company}</span>
-                    <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{job.location}</span>
-                    <span className="inline-flex items-center gap-1.5"><Globe2 size={14} />{workTypeLabel(job.work_type)}</span>
-                    {job.salary_range && <span className="inline-flex items-center gap-1.5"><Wallet size={14} />{job.salary_range}</span>}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {job.url && (
-                    <a href={job.url} target="_blank" rel="noopener noreferrer" title="External application page"
-                      className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={16} /></a>
-                  )}
-                  {can('post_jobs') && (
-                    <button onClick={() => setHiringTeamJob(job)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                      <UsersRound size={16} />Hiring team
-                    </button>)}
-                  {!job.url && can('post_jobs') && (
-                    <button onClick={() => setFormEditor({ job, value: job.application_form || defaultApplicationForm(), saving: false, error: '' })}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                      <ClipboardList size={16} />Application form
-                    </button>)}
-                  <button onClick={() => loadApplications(job.id)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    <Users size={16} />View applicants
-                  </button>
-                  {can('post_jobs') && <button onClick={() => deleteJob(job)} aria-label={`Delete ${job.title}`}
-                    className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={16} /></button>}
-                </div>
+        );
+        return (
+          <div className={card}>
+            <div className="p-4 sm:p-5 flex flex-wrap items-center gap-3 border-b border-slate-100">
+              <div role="tablist" aria-label="Job status" className="inline-flex rounded-lg bg-slate-100 p-1 text-sm">
+                {['open', 'draft', 'closed'].map(st => (
+                  <button key={st} role="tab" aria-selected={jobFilter.status === st} onClick={() => setJobFilter(f => ({ ...f, status: st }))}
+                    className={`px-3 py-1.5 rounded-md font-medium ${jobFilter.status === st ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}>
+                    {JOB_STATUS[st][0]} <span className="text-slate-400">{byStatus(st).length}</span></button>
+                ))}
               </div>
-            ))}
+              {company?.departments?.length > 0 && (
+                <select aria-label="Filter by department" className={selectCls} value={jobFilter.department} onChange={e => setJobFilter(f => ({ ...f, department: e.target.value }))}>
+                  <option value="">All departments</option>{company.departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>)}
+              {company?.offices?.length > 0 && (
+                <select aria-label="Filter by office" className={selectCls} value={jobFilter.office} onChange={e => setJobFilter(f => ({ ...f, office: e.target.value }))}>
+                  <option value="">All offices</option>{company.offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>)}
+            </div>
+            {shownJobs.length === 0 ? <p className="p-6 text-sm text-slate-500">No {JOB_STATUS[jobFilter.status][0].toLowerCase()} jobs{jobFilter.department || jobFilter.office ? ' match these filters' : ''}.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {shownJobs.map(job => {
+                  const [label, tone] = JOB_STATUS[statusOf(job)];
+                  const pipeline = (job.pipeline || []).filter(s => s.count > 0);
+                  return (
+                    <li key={job.id} className="p-5">
+                      <div className="flex flex-wrap items-start gap-3">
+                        <div className="flex-1 min-w-[16rem]">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-semibold text-slate-900">{job.title}</h3>
+                            <span className={`text-sm font-medium ${tone}`}>{label}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-sm text-slate-500">
+                            {job.department && <span className="inline-flex items-center gap-1.5"><Building2 size={14} />{job.department}</span>}
+                            <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{job.office || job.location}</span>
+                            <span className="inline-flex items-center gap-1.5"><Globe2 size={14} />{[workTypeLabel(job.work_type), job.employment_type].filter(Boolean).join(' · ')}</span>
+                            {job.salary_range && <span className="inline-flex items-center gap-1.5"><Wallet size={14} />{job.salary_range}</span>}
+                            {job.openings > 1 && <span>{job.openings} openings</span>}
+                          </div>
+                          <p className="text-xs text-slate-500 mt-2">
+                            {statusOf(job) === 'draft' ? 'Not published yet.'
+                              : pipeline.length ? pipeline.map(s => `${s.name} ${s.count}`).join(' · ') : 'No applicants yet.'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {job.url && <a href={job.url} target="_blank" rel="noopener noreferrer" title="External application page" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ExternalLink size={16} /></a>}
+                          <button onClick={() => loadApplications(job.id)} className={actionCls}><Users size={16} />Applicants</button>
+                          {can('post_jobs') && <button onClick={() => setEditJob(job)} className={actionCls}><Pencil size={15} />Edit</button>}
+                          <button onClick={() => setPlanJob(job)} className={actionCls}><ListOrdered size={16} />Interview plan</button>
+                          {can('post_jobs') && <button onClick={() => setHiringTeamJob(job)} className={actionCls}><UsersRound size={16} />Hiring team</button>}
+                          {!job.url && can('post_jobs') && (
+                            <button onClick={() => setFormEditor({ job, value: job.application_form || defaultApplicationForm(), saving: false, error: '' })} className={actionCls}>
+                              <ClipboardList size={16} />Application form</button>)}
+                          {can('post_jobs') && <button onClick={() => deleteJob(job)} aria-label={`Delete ${job.title}`}
+                            className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={16} /></button>}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-        )
-      )}
+        );
+      })()}
 
       {/* Applicants */}
       {tab === 'applications' && (
@@ -576,6 +646,7 @@ export default function HRPortal() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="font-medium text-slate-900">{app.applicant_name}</p>
                               <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${current.cls}`}>{current.label}</span>
+                              {app.stage && app.status !== 'rejected' && <span className="text-xs text-slate-500">Stage: {app.stage}</span>}
                             </div>
                             <p className="text-sm text-slate-500 truncate">{app.applicant_email}</p>
                             <p className="text-xs text-slate-400 mt-0.5">
