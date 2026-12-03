@@ -62,14 +62,97 @@ def contains(text, phrase):
     return any(re.search(_pattern(variant), haystack) for variant in phrase_variants(phrase))
 
 
-def validate_resume(data):
-    if not isinstance(data, dict) or not data.get('name') or not data.get('contact'):
-        raise ValueError('Resume extraction did not preserve name and contact details.')
+IDENTITY_MISSING = ('We could not find your name and contact details (email or phone) in this resume. '
+                    'Make sure they are typed text in the file, not inside an image or a header graphic, '
+                    'then upload it again.')
+
+
+def validate_resume(data, require_identity=True):
+    if not isinstance(data, dict):
+        raise ValueError('The resume could not be read. Please upload it again.')
+    if require_identity and (not data.get('name') or not data.get('contact')):
+        raise ValueError(IDENTITY_MISSING)
     for section in ('experience', 'projects', 'education', 'certifications'):
         if not isinstance(data.get(section), list):
             raise ValueError(f'Invalid {section} data.')
     if not isinstance(data.get('skills'), dict):
         raise ValueError('Invalid skills data.')
+    return data
+
+
+# ── Identity recovery ────────────────────────────────────────────────────────
+# When the model leaves the name or contact line empty, read them straight from
+# the file. Only text that is in the file is used, and verify_extraction checks
+# it again afterwards, so nothing is invented.
+
+_EMAIL_RE = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+_LINKEDIN_RE = re.compile(r'(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/in/[A-Za-z0-9_\-%.]+/?', re.I)
+_PHONE_RE = re.compile(r'(?<![\w/])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}(?:[\s.-]?\d{2,5}){1,4}(?![\w/])')
+_CONTACT_LABEL = re.compile(r'^(?:e-?mail|phone|tel(?:ephone)?|mobile|cell|linkedin|address|location|website|portfolio)\s*[:：-]\s*', re.I)
+_YEAR_RANGE = re.compile(r'^(19|20)\d{2}\s*[-–]\s*(19|20)\d{2}$')
+_NOT_A_NAME = {
+    'resume', 'résumé', 'curriculum vitae', 'cv', 'profile', 'summary', 'professional summary', 'contact',
+    'contact details', 'contact information', 'experience', 'work experience', 'education', 'skills', 'objective',
+    'career objective', 'about me', 'personal information', 'personal details', 'references', 'projects'}
+_ROLE_WORDS = {
+    'engineer', 'developer', 'manager', 'analyst', 'designer', 'consultant', 'specialist', 'officer', 'assistant',
+    'intern', 'nurse', 'accountant', 'teacher', 'administrator', 'architect', 'scientist', 'executive', 'director',
+    'coordinator', 'representative', 'associate', 'lead', 'senior', 'junior', 'graduate', 'student', 'technician'}
+_FILENAME_NOISE = {'resume', 'cv', 'curriculum', 'vitae', 'updated', 'final', 'new', 'copy', 'latest', 'my', 'pdf', 'docx'}
+
+
+def _looks_like_name(line):
+    words = line.split()
+    if not 2 <= len(words) <= 5 or len(line) > 60 or normalize(line) in _NOT_A_NAME:
+        return False
+    if any(_fold(w).strip('.') in _ROLE_WORDS for w in words):
+        return False
+    return all(re.fullmatch(r"[^\W\d_][^\W\d_'’.\-]*", w) for w in words)
+
+
+def name_from_text(text, filename=''):
+    """The candidate's name as written in the file: a line that matches the
+    file name, or else the first line of the document if it reads as a name."""
+    lines = [ln.strip(' \t|•·-:,') for ln in str(text or '').splitlines()]
+    lines = [ln for ln in lines if ln][:15]
+    stem = re.sub(r'\.[A-Za-z0-9]{2,5}$', '', str(filename or ''))
+    hint = {_fold(w) for w in re.split(r'[\s_\-.()]+', stem)
+            if len(w) > 1 and not re.search(r'\d', w) and _fold(w) not in _FILENAME_NOISE}
+    candidates = [ln for ln in lines if _looks_like_name(ln)]
+    if hint:
+        for line in candidates:
+            if hint & {_fold(w) for w in line.split()}:
+                return line
+    return lines[0] if lines and candidates and candidates[0] == lines[0] else ''
+
+
+def contact_from_text(text):
+    """Email, phone and LinkedIn found near the top of the file, in that order."""
+    head = '\n'.join(str(text or '').splitlines()[:40])
+    parts = []
+    email = _EMAIL_RE.search(head)
+    if email:
+        parts.append(email.group(0).rstrip('.'))
+    for match in _PHONE_RE.finditer(head):
+        value = match.group(0).strip()
+        digits = re.sub(r'\D', '', value)
+        if 9 <= len(digits) <= 15 and not _YEAR_RANGE.match(value):
+            parts.append(value)
+            break
+    linkedin = _LINKEDIN_RE.search(head)
+    if linkedin:
+        parts.append(linkedin.group(0).rstrip('/'))
+    return ' | '.join(parts)
+
+
+def recover_identity(data, text, filename=''):
+    """Fill an empty name or contact line from the file itself."""
+    if not isinstance(data, dict):
+        return data
+    if not str(data.get('name') or '').strip():
+        data['name'] = name_from_text(text, filename)
+    if not str(data.get('contact') or '').strip():
+        data['contact'] = contact_from_text(text)
     return data
 
 
@@ -133,7 +216,7 @@ def _contact_piece_supported(piece, source) -> bool:
 BULLET_SUPPORT = 0.8      # extracted bullets are copied, not written: 80% of their words must be in the file
 
 
-def verify_extraction(data: dict, source: str) -> tuple[dict, dict]:
+def verify_extraction(data: dict, source: str, require_identity: bool = True) -> tuple[dict, dict]:
     """Remove anything the extraction step produced that the uploaded file does
     not contain, and report what was removed. Identifying facts (employers,
     roles, schools, degrees, certifications, project names) must match the file
@@ -145,10 +228,11 @@ def verify_extraction(data: dict, source: str) -> tuple[dict, dict]:
 
     if not _supported(out.get('name'), tokens):
         raise ValueError('The name on the resume could not be confirmed from the file. Please upload the original file.')
-    pieces = [p for p in re.split(r'\s*[|•·,;]\s*|\s{2,}', str(out.get('contact') or '')) if p.strip()]
+    pieces = [_CONTACT_LABEL.sub('', p).strip() for p in re.split(r'\s*[|•·,;]\s*|\s{2,}', str(out.get('contact') or ''))]
+    pieces = [p for p in pieces if p]
     kept = [p for p in pieces if _contact_piece_supported(p, source)]
     report['cleared_fields'] += len(pieces) - len(kept)
-    out['contact'] = ' | '.join(kept)
+    out['contact'] = ' | '.join(kept) or contact_from_text(source)
     for field in ('title', 'summary', 'additional_information'):
         minimum = 1.0 if field == 'title' else BULLET_SUPPORT
         if out.get(field) and not _supported(out[field], tokens, minimum):
@@ -217,7 +301,7 @@ def verify_extraction(data: dict, source: str) -> tuple[dict, dict]:
             skills[category] = good
     out['skills'] = skills
     report['total_removed'] = sum(v for k, v in report.items() if k != 'total_removed')
-    return validate_resume(out), report
+    return validate_resume(out, require_identity=require_identity), report
 
 
 # Claims of leadership or scope that must already be in the source for that role.

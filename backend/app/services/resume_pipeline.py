@@ -68,7 +68,7 @@ def _run_pipeline(content, filename, job_description, job_title, region, task_id
         text = prepare_resume_text(extract_text_with_ocr(content, filename), filename)
         clean_jd = clean_job_description(job_description)
         stage = 'extract_resume_data'
-        original = extract_resume_data(text)
+        original = extract_resume_data(text, filename)
         stage = 'verify_extraction'
         original, extraction_guard = verify_extraction(original, text)
         stage = 'extract_requirements'

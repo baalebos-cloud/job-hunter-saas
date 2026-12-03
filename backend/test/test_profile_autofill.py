@@ -46,7 +46,7 @@ def reader(monkeypatch):
     import backend.app.utils.ats_engine as engine
     monkeypatch.setattr(engine, 'extract_text_with_ocr', lambda content, filename: SOURCE)
     monkeypatch.setattr(engine, 'prepare_resume_text', lambda text, filename: text)
-    monkeypatch.setattr(engine, 'extract_resume_data', lambda text: {**EXTRACTED})
+    monkeypatch.setattr(engine, 'extract_resume_data', lambda text, *a, **k: {**EXTRACTED})
 
 
 def pdf():
@@ -164,3 +164,48 @@ def test_job_alerts_use_every_track_and_country():
     assert not matches_preferences(job(work_type='onsite'), user)            # work type not chosen
     assert not matches_preferences(job(location='Berlin, Germany'), user)    # country not chosen
     assert not matches_preferences(job(title='Frontend Developer'), user)    # no chosen track
+
+
+# ── Name and contact the model left empty ─────────────────────────────────────
+
+def test_identity_is_recovered_from_the_file_when_the_model_leaves_it_empty():
+    from backend.app.utils.resume_quality import contact_from_text, name_from_text, recover_identity
+    text = ('OLUSANYA PRISCILLA\nCustomer Service Representative\n'
+            'priscilla.o@example.org | 0803 555 0199 | Ibadan, Nigeria\nExperience 2019 - 2021\n')
+    data = recover_identity({'name': '', 'contact': ''}, text, 'olusanya priscilla.pdf')
+    assert data['name'] == 'OLUSANYA PRISCILLA'
+    assert data['contact'] == 'priscilla.o@example.org | 0803 555 0199'
+    # a job title is never taken for a name, and year ranges are never a phone number
+    assert name_from_text('Senior Data Analyst\nSkills\n', 'resume.pdf') == ''
+    assert contact_from_text('Worked 2019 - 2021 at Acme') == ''
+    # values the model did return are kept
+    assert recover_identity({'name': 'Ada', 'contact': 'x'}, text)['name'] == 'Ada'
+
+
+def test_autofill_works_when_the_resume_has_no_name_or_contact(client, db, monkeypatch):
+    import backend.app.utils.ats_engine as engine
+    body = SOURCE.split('Summary', 1)[1]                      # no name, no contact line
+    monkeypatch.setattr(engine, 'extract_text_with_ocr', lambda content, filename: 'Summary' + body)
+    monkeypatch.setattr(engine, 'prepare_resume_text', lambda text, filename: text)
+    monkeypatch.setattr(engine, '_json', lambda prompt, **k: {**EXTRACTED, 'name': '', 'contact': '', 'title': ''})
+    assert upload(client).status_code == 200
+    r = client.post('/api/v1/profile/resume/read', headers=headers())
+    assert r.status_code == 200, r.text
+    rows = {row['key']: row for row in r.json()['rows']}
+    assert rows['full_name']['status'] == 'missing' and rows['phone']['status'] == 'missing'
+    assert rows['experience']['status'] == 'new'                # the rest of the resume is still read
+
+
+def test_tailoring_still_needs_a_name_and_says_why():
+    from backend.app.utils.resume_quality import validate_resume
+    with pytest.raises(ValueError, match='typed text in the file'):
+        validate_resume({'name': '', 'contact': '', 'experience': [], 'projects': [], 'education': [],
+                         'certifications': [], 'skills': {}})
+
+
+def test_labelled_contact_details_survive_verification():
+    from backend.app.utils.resume_quality import verify_extraction
+    data = {**EXTRACTED, 'experience': [], 'skills': {}, 'education': [],
+            'contact': 'Email: jordan.lee@example.org | Phone: +234 801 555 0101 | Location: Lagos, Nigeria'}
+    out, _ = verify_extraction(data, SOURCE)
+    assert out['contact'] == 'jordan.lee@example.org | +234 801 555 0101 | Lagos | Nigeria'

@@ -306,7 +306,7 @@ def auth(email='a@example.com'):
 def pipeline(monkeypatch):
     import backend.app.utils.ats_engine as engine
     base = resume(name=YORUBA_NAME, contact='olajide@example.com | Lagos, Nigeria')
-    monkeypatch.setattr(engine, 'extract_resume_data', lambda text: json.loads(json.dumps(base)))
+    monkeypatch.setattr(engine, 'extract_resume_data', lambda text, *a, **k: json.loads(json.dumps(base)))
     monkeypatch.setattr(engine, 'extract_requirements', lambda jd: [{'phrase': 'Python', 'priority': 'required'},
                                                                     {'phrase': 'Terraform', 'priority': 'required'}])
     monkeypatch.setattr(engine, 'rewrite_resume_for_job', lambda **kw: {

@@ -86,7 +86,7 @@ BASE = {'name': 'Ada Obi', 'title': '', 'contact': 'ada@example.com', 'summary':
 @pytest.fixture
 def pipeline(monkeypatch):
     import backend.app.utils.ats_engine as engine
-    monkeypatch.setattr(engine, 'extract_resume_data', lambda text: json.loads(json.dumps(BASE)))
+    monkeypatch.setattr(engine, 'extract_resume_data', lambda text, *a, **k: json.loads(json.dumps(BASE)))
     monkeypatch.setattr(engine, 'extract_requirements', lambda jd: [{'phrase': 'Python', 'priority': 'required'},
                                                                     {'phrase': 'Terraform', 'priority': 'required'}])
     monkeypatch.setattr(engine, 'rewrite_resume_for_job', lambda **kw: {
