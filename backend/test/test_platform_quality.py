@@ -212,7 +212,7 @@ def test_notification_failure_does_not_undo_application(client, db, monkeypatch)
 def test_successful_upload_scores_exported_pdf_and_charges_once(client, db, monkeypatch):
     import backend.app.utils.ats_engine as engine
     base = original()
-    monkeypatch.setattr(engine, 'extract_resume_data', lambda text: base)
+    monkeypatch.setattr(engine, 'extract_resume_data', lambda text, *a, **k: base)
     monkeypatch.setattr(engine, 'extract_requirements', lambda jd: [{'phrase': 'Python'}, {'phrase': 'Terraform'}])
     monkeypatch.setattr(engine, 'rewrite_resume_for_job', lambda **kw: {
         'optimized_summary': base['summary'], 'optimized_experience': base['experience'],
@@ -233,7 +233,7 @@ def test_successful_upload_scores_exported_pdf_and_charges_once(client, db, monk
 
 
 def test_failed_upload_does_not_consume_quota(client, db, monkeypatch, caplog):
-    def unavailable(text):
+    def unavailable(text, *a, **k):
         raise RuntimeError('Provider unavailable')
     monkeypatch.setattr('backend.app.utils.ats_engine.extract_resume_data', unavailable)
     input_pdf = generate_optimized_resume('input.pdf', resume_data=original()).getvalue()
@@ -252,7 +252,7 @@ def test_failed_upload_does_not_consume_quota(client, db, monkeypatch, caplog):
 def test_provider_auth_failure_is_identified_without_exposing_details(client, db, monkeypatch, caplog):
     import httpx
     from openai import AuthenticationError
-    def denied(text):
+    def denied(text, *a, **k):
         response = httpx.Response(401, request=httpx.Request('POST', 'https://example.com'))
         raise AuthenticationError('private-provider-response', response=response, body=None)
     monkeypatch.setattr('backend.app.utils.ats_engine.extract_resume_data', denied)

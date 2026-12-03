@@ -210,7 +210,7 @@ def test_refiner_sanitizes_llm_inputs_and_returns_before_after(monkeypatch):
             'projects': [], 'skills': {'Skills': ['Python']}, 'certifications': [],
             'education': [{'degree': 'BSc', 'institution': 'Unilag', 'year': '2019'}], 'additional_information': ''}
 
-    def extract(text):
+    def extract(text, *a, **k):
         seen['resume'] = text
         return json.loads(json.dumps(base))
 

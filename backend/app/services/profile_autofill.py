@@ -57,7 +57,9 @@ def extract(file_content: bytes, filename: str) -> dict:
     from backend.app.utils.ats_engine import extract_resume_data, extract_text_with_ocr, prepare_resume_text
     from backend.app.utils.resume_quality import verify_extraction
     text = prepare_resume_text(extract_text_with_ocr(file_content, filename), filename)
-    data, _report = verify_extraction(extract_resume_data(text), text)
+    # Name and contact are optional here: anything not found is shown as "fill in yourself".
+    data, _report = verify_extraction(extract_resume_data(text, filename, require_identity=False), text,
+                                     require_identity=False)
     out = {'full_name': (data.get('name') or '').strip() or None,
            'about': (data.get('summary') or '').strip() or None, **_contact_parts(data.get('contact'))}
     out['experience'] = []

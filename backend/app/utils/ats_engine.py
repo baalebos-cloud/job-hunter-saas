@@ -11,7 +11,7 @@ from openai import (OpenAI, AuthenticationError, BadRequestError, NotFoundError,
 from pydantic import ValidationError
 from backend.app.utils.resume_contracts import ExtractedResume, ResumeRewrite, Requirements
 from backend.app.core.config import settings
-from backend.app.utils.resume_quality import validate_resume, score_requirements
+from backend.app.utils.resume_quality import recover_identity, validate_resume, score_requirements
 from backend.app.utils.sanitize import sanitize_untrusted_text, strip_watermarks_and_branding
 logger = logging.getLogger(__name__)
 
@@ -260,10 +260,10 @@ def analyze_detailed_ats(file_content=None, filename='resume.pdf', job_descripti
     return score_requirements(text, job_description, requirements)
 
 
-def extract_resume_data(file_content=None, filename='resume.pdf', job_title='', _client_model=None, **kwargs):
+def extract_resume_data(file_content=None, filename='resume.pdf', job_title='', _client_model=None, require_identity=True, **kwargs):
     text = _text(file_content, filename, **kwargs)
     data = _json('Extract ALL resume sections, including every role, project, qualification, certification and contact link. Preserve exact names, roles, employers and dates. Skills must use exact phrases present in source. Preserve certification status such as In Progress. Degrees and diplomas go only in education, never in certifications. Keep the skill categories and category names the resume uses (e.g. "Containers", "CI/CD"); if the resume has one flat skills list use a single "Skills" group. One experience entry per role at one employer; never merge roles or employers. "location" holds only a place or work mode (e.g. "Lagos, Nigeria", "Remote (Contract)"); "environment" holds only tools and technologies, never a location. A project "subtitle" is its short descriptive line if the source has one (e.g. "Multi-provider LLM gateway"), else "". No targeting or rewriting at this stage: copy every bullet, title, employer, date, degree and certification word for word from the source; anything not written in the source must not appear (it will be checked against the file and removed). Return {"name":"", "title":"", "contact":"", "summary":"", "experience":[{"role":"","company":"","location":"","dates":"","bullets":[],"environment":""}], "projects":[{"title":"","subtitle":"","tech":"","bullets":[]}], "skills":[{"category":"","items":[]}], "certifications":[], "education":[{"degree":"","institution":"","year":""}], "additional_information":""}. Empty sections use [] or {}.\nRESUME DATA:\n'+text, contract=ExtractedResume, client_model=_client_model)
-    return validate_resume(data)
+    return validate_resume(recover_identity(data, text, filename), require_identity=require_identity)
 
 
 def rewrite_resume_for_job(resume_text=None, file_content_or_text=None, filename=None, job_description='', job_title=None, **kwargs):
