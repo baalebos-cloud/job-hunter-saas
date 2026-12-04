@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Ban, CheckCircle2, Download, Search } from 'lucide-react';
 import { adminDelete, adminGet, adminPost, ago, device, downloadCsv, eventTone, message, num, when } from '../adminApi';
 import IpReview from '../IpReview';
+import { Place } from '../NetworkInfo';
 import MfaSetup from '../MfaSetup';
 import SignupRules from '../SignupRules';
 import { Banner, Button, Chip, Empty, SectionHeader, Segmented, Stat, Td, Th, card } from '../ui';
@@ -39,7 +40,7 @@ function Posture({ posture }) {
 }
 
 export default function SecurityTab({ summary, reload, notify, confirm, focus }) {
-  const [filter, setFilter] = useState({ category: focus === 'failures' ? 'failures' : '', q: '', ip: '' });
+  const [filter, setFilter] = useState({ category: focus === 'failures' ? 'failures' : '', q: '', ip: '', network: '' });
   const [query, setQuery] = useState('');
   const [events, setEvents] = useState([]);
   const [next, setNext] = useState(null);
@@ -92,9 +93,17 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
         <Banner tone="amber">Location lookup is off, so events show IP addresses without a country or city.
           Set <code className="font-mono">MAXMIND_LICENSE_KEY</code> on Railway (free GeoLite2 licence) to turn it on.</Banner>
       )}
+      {summary.geolocation_enabled && summary.network_lookup_enabled === false && (
+        <Banner tone="amber">VPN detection starts after the next redeploy: the API downloads the free GeoLite2-ASN
+          database with the same <code className="font-mono">MAXMIND_LICENSE_KEY</code>.</Banner>
+      )}
+      <p className="text-xs text-slate-500">Locations come from the IP address and are approximate (city at best). For a VPN or hosting
+        network the city is the server&apos;s, not the person&apos;s: those are marked <strong>VPN exit</strong>.</p>
       <Posture posture={summary.posture} />
       <div className="grid sm:grid-cols-3 gap-4">
-        <Stat label="Sign-ins (24 h)" value={num(summary.sign_ins)} hint={`from ${num(summary.unique_ips)} IP addresses`} />
+        <Stat label="Sign-ins (24 h)" value={num(summary.sign_ins)} hint={`from ${num(summary.unique_ips)} IP addresses`
+          + (summary.hosting_sign_ins ? ` · ${num(summary.hosting_sign_ins)} via VPN or hosting` : '')
+          + (summary.hosting_sign_ups ? ` · ${num(summary.hosting_sign_ups)} VPN address(es) used to sign up` : '')} />
         <Stat label="Failed sign-ins (24 h)" value={num(summary.failed_sign_ins)} highlight={summary.suspicious_ips.length > 0}
           hint={summary.suspicious_ips.length ? `${summary.suspicious_ips.length} suspicious IP(s)` : 'No suspicious IPs'} />
         <Stat label="Active sessions" value={num(summary.active_sessions)} hint={`${num(summary.admin_actions)} admin action(s) today`} />
@@ -110,7 +119,7 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
                 <tr key={s.ip}>
                   <Td><button type="button" onClick={() => setReviewing(s.ip)} className="font-mono text-slate-900 hover:text-emerald-700 hover:underline">{s.ip}</button>
                     {s.locked_seconds > 0 && <div className="mt-1"><Chip tone="amber" title="Paused automatically after too many failed sign-ins">Auto-locked · {Math.ceil(s.locked_seconds / 60)} min</Chip></div>}</Td>
-                  <Td>{s.country || '—'}</Td>
+                  <Td><Place location={s.country} network={s.network} /></Td>
                   <Td><Chip tone={s.failures >= 20 ? 'red' : 'amber'}>{s.failures}</Chip></Td>
                   <Td>{s.accounts}</Td><Td className="text-slate-500">{ago(s.last_seen)}</Td>
                   <Td className="text-right whitespace-nowrap space-x-1">
@@ -161,6 +170,9 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
             <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Email, IP, city or country" aria-label="Search events"
               className="pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-lg w-60 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
           </form>
+          <button type="button" aria-pressed={filter.network === 'hosting'} onClick={() => apply({ network: filter.network === 'hosting' ? '' : 'hosting' })}
+            className={`px-3 py-2 text-sm rounded-lg border ${filter.network === 'hosting' ? 'border-amber-300 bg-amber-50 text-amber-900 font-semibold' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+            VPN / hosting only</button>
           <Button icon={Download} busy={exporting} onClick={exportCsv}>CSV</Button>
         </SectionHeader>
         {(filter.ip || filter.q) && (
@@ -180,9 +192,9 @@ export default function SecurityTab({ summary, reload, notify, confirm, focus })
                 <Td><Chip tone={eventTone(e.event)}>{e.label}</Chip>{e.portal && <span className="ml-1.5 text-[10px] uppercase text-slate-400">{e.portal}</span>}</Td>
                 <Td>{e.email || '—'}</Td>
                 <Td>{e.ip ? <button type="button" onClick={() => setReviewing(e.ip)} title="Review this IP address" className="font-mono text-[12.5px] text-slate-800 hover:text-emerald-700 hover:underline">{e.ip}</button> : '—'}</Td>
-                <Td>{e.location || '—'}</Td>
+                <Td><Place location={e.location} network={e.network} timezone={e.timezone} mismatch={e.timezone_mismatch} /></Td>
                 <Td className="text-slate-500 whitespace-nowrap" title={e.user_agent || ''}>{device(e.user_agent)}</Td>
-                <Td className="text-slate-500 text-xs max-w-xs">{e.details ? Object.entries(e.details).filter(([, v]) => v && typeof v !== 'object')
+                <Td className="text-slate-500 text-xs max-w-xs">{e.details ? Object.entries(e.details).filter(([k, v]) => v && k !== 'tz' && typeof v !== 'object')
                   .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v).replace(/_/g, ' ')}`).join(' · ') : ''}</Td>
               </tr>
             ))}

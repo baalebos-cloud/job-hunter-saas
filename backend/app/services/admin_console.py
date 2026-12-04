@@ -24,6 +24,7 @@ def admins(db):
 
 
 def posture(db) -> dict:
+    from backend.app.core.network_intel import available as network_lookup
     """Security score out of 100 with the checks behind it."""
     from backend.app.core.config import settings
     from backend.app.core.geoip import available
@@ -37,7 +38,8 @@ def posture(db) -> dict:
          f'{len(without_2fa)} of {len(admin_list)} admin(s) not enrolled' if without_2fa else None),
         ('Two-step verification required for the console', admin_2fa_required(), 15, 'ADMIN_2FA_REQUIRED is off'),
         ('Security alert emails', alerts, 15, 'Set RESEND_API_KEY and ADMIN_EMAIL on Railway'),
-        ('Sign-in location lookup', available(), 10, 'Set MAXMIND_LICENSE_KEY on Railway'),
+        ('Sign-in location and VPN network lookup', available() and network_lookup(), 10,
+         'Set MAXMIND_LICENSE_KEY on Railway, then redeploy'),
         ('Metrics endpoint protected', bool(os.getenv('METRICS_TOKEN')), 10, 'Set METRICS_TOKEN on Railway'),
         ('Duplicate and disposable sign-ups refused', True, 5, None),
     ]
@@ -208,6 +210,7 @@ def _users_query(db, *, q=None, role=None, status=None):
 
 
 def list_users(db, *, q=None, role=None, status=None, page: int = 1, page_size: int = 25) -> dict:
+    from backend.app.core.network_intel import network_type
     from backend.app.models.application import Application
     from backend.app.models.subscription import Subscription
     from backend.app.models.user import User
@@ -228,6 +231,7 @@ def list_users(db, *, q=None, role=None, status=None, page: int = 1, page_size: 
         'mfa_enabled': bool(u.totp_enabled_at), 'force_password_reset': bool(u.force_password_reset),
         'suspended_reason': u.suspended_reason, 'last_login_at': _iso(u.last_login_at),
         'last_login_location': u.last_login_location, 'last_login_ip': u.last_login_ip,
+        'last_login_network': network_type(u.last_login_ip),
         'created_at': _iso(u.created_at), 'applications': int(apps.get(u.id, 0)), 'country': u.country,
     } for u in users]}
 

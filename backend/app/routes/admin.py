@@ -2,7 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from typing import List, Optional
+from typing import List, Literal, Optional
 from datetime import datetime
 import os
 import json
@@ -71,12 +71,13 @@ def security_summary(db: Session = Depends(get_db), admin: User = Depends(requir
 def security_event_log(request: Request, event: Optional[str] = None, category: Optional[str] = None,
                        q: Optional[str] = None, ip: Optional[str] = None, user_id: Optional[int] = None,
                        limit: int = 100, before_id: Optional[int] = None,
+                       network: Optional[Literal['hosting']] = None,
                        db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     """Full security events (IP, location, account). Every read is itself recorded."""
     events = security_events.list_events(db, event=event, category=category, q=q, ip=ip, user_id=user_id,
-                                         limit=limit, before_id=before_id)
+                                         limit=limit, before_id=before_id, network=network)
     if before_id is None:  # record the first page of each search, not every scroll
-        filters = {'event': event, 'category': category, 'q': q, 'ip': ip, 'user_id': user_id}
+        filters = {'event': event, 'category': category, 'q': q, 'ip': ip, 'user_id': user_id, 'network': network}
         security_events.record('admin.security_viewed', request, user=admin,
                                details={'filters': {k: v for k, v in filters.items() if v}})
     return {'events': events, 'next_before_id': events[-1]['id'] if len(events) == max(1, min(limit, 500)) else None}
@@ -85,8 +86,9 @@ def security_event_log(request: Request, event: Optional[str] = None, category: 
 @router.get("/security/events.csv")
 def security_event_export(request: Request, event: Optional[str] = None, category: Optional[str] = None,
                           q: Optional[str] = None, ip: Optional[str] = None, user_id: Optional[int] = None,
+                          network: Optional[Literal['hosting']] = None,
                           db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    filters = {'event': event, 'category': category, 'q': q, 'ip': ip, 'user_id': user_id}
+    filters = {'event': event, 'category': category, 'q': q, 'ip': ip, 'user_id': user_id, 'network': network}
     security_events.record('admin.exported', request, user=admin,
                            details={'export': 'security_events', 'filters': {k: v for k, v in filters.items() if v}})
     return _csv_response(security_events.csv_rows(db, **filters),

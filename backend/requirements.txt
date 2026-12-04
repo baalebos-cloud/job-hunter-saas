@@ -72,3 +72,4 @@ opentelemetry-instrumentation-sqlalchemy==0.66b2
 # --- Payments ---
 stripe>=7.0.0
 geoip2==4.8.1          # offline IP geolocation (MaxMind GeoLite2) for security events
+tzdata==2026.6          # time zone -> country (VPN time-zone check in security events)

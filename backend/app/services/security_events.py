@@ -77,10 +77,14 @@ def record(event: str, request=None, *, user=None, email: str | None = None, por
            details: dict | None = None) -> None:
     from backend.app.core.client_ip import client_ip
     from backend.app.core.geoip import locate
+    from backend.app.core.network_intel import clean_timezone
     from backend.app.models.security_event import SecurityEvent
     try:
         ip = client_ip(request) if request is not None else None
         agent = (request.headers.get('user-agent') or '')[:255] if request is not None else None
+        tz = clean_timezone(request.headers.get('x-client-timezone')) if request is not None else None
+        if tz:
+            details = {**(details or {}), 'tz': tz}
         row = SecurityEvent(ts=datetime.utcnow(), event=event[:40], portal=portal,
                             user_id=getattr(user, 'id', None),
                             email=(email or getattr(user, 'email', None) or '').strip().lower()[:255] or None,
@@ -102,15 +106,30 @@ def record(event: str, request=None, *, user=None, email: str | None = None, por
         pass
 
 
+def _timezone(e) -> str | None:
+    return (e.details or {}).get('tz') if isinstance(e.details, dict) else None
+
+
 def _serialize(e) -> dict:
+    from backend.app.core.network_intel import describe, tz_mismatch
     location = ', '.join(p for p in (e.city, e.region, e.country) if p) or None
+    tz = _timezone(e)
     return {'id': e.id, 'ts': e.ts.isoformat() + 'Z', 'event': e.event, 'label': EVENTS.get(e.event, e.event),
             'portal': e.portal, 'user_id': e.user_id, 'email': e.email, 'ip': e.ip,
             'country_code': e.country_code, 'location': location, 'user_agent': e.user_agent,
-            'details': e.details}
+            'details': e.details, 'network': describe(e.ip), 'timezone': tz,
+            'timezone_mismatch': tz_mismatch(tz, e.country_code)}
 
 
-def _filtered(db, *, event=None, category=None, q=None, ip=None, user_id=None):
+def _hosting_ips(query) -> list[str]:
+    """Distinct IPs in a (filtered) query whose network is a VPN or hosting provider."""
+    from backend.app.core.network_intel import network_type
+    from backend.app.models.security_event import SecurityEvent
+    ips = [ip for (ip,) in query.with_entities(SecurityEvent.ip).distinct().filter(SecurityEvent.ip.isnot(None)).limit(20000)]
+    return [ip for ip in ips if network_type(ip) == 'hosting']
+
+
+def _filtered(db, *, event=None, category=None, q=None, ip=None, user_id=None, network=None):
     from backend.app.models.security_event import SecurityEvent
     query = db.query(SecurityEvent)
     if event:
@@ -131,14 +150,16 @@ def _filtered(db, *, event=None, category=None, q=None, ip=None, user_id=None):
         term = f'%{q.strip().lower()}%'
         query = query.filter(SecurityEvent.email.ilike(term) | SecurityEvent.ip.ilike(term) |
                              SecurityEvent.country.ilike(term) | SecurityEvent.city.ilike(term))
+    if network == 'hosting':
+        query = query.filter(SecurityEvent.ip.in_(_hosting_ips(query) or ['-']))
     return query
 
 
 def list_events(db, *, event: str | None = None, category: str | None = None, q: str | None = None,
                 ip: str | None = None, user_id: int | None = None, limit: int = 100,
-                before_id: int | None = None) -> list[dict]:
+                before_id: int | None = None, network: str | None = None) -> list[dict]:
     from backend.app.models.security_event import SecurityEvent
-    query = _filtered(db, event=event, category=category, q=q, ip=ip, user_id=user_id)
+    query = _filtered(db, event=event, category=category, q=q, ip=ip, user_id=user_id, network=network)
     if before_id:
         query = query.filter(SecurityEvent.id < before_id)
     return [_serialize(e) for e in query.order_by(SecurityEvent.id.desc()).limit(max(1, min(limit, 500)))]
@@ -156,6 +177,10 @@ def ip_review(db, ip: str, now: datetime | None = None) -> dict:
     since = now - timedelta(hours=24)
     by_event = dict(rows.with_entities(SecurityEvent.event, func.count(SecurityEvent.id))
                     .group_by(SecurityEvent.event).all())
+    from backend.app.core.network_intel import describe, tz_mismatch
+    recent = rows.order_by(SecurityEvent.id.desc()).limit(200).all()
+    timezones = sorted({tz for tz in (_timezone(e) for e in recent) if tz})
+    country_code = located.country_code if located else None
     accounts = []
     for email, failed, ok, last_seen, user_id in (
             rows.filter(SecurityEvent.email.isnot(None), ~SecurityEvent.event.like('admin.%'))
@@ -171,13 +196,15 @@ def ip_review(db, ip: str, now: datetime | None = None) -> dict:
         'first_seen': first.isoformat() + 'Z' if first else None,
         'last_seen': last.isoformat() + 'Z' if last else None,
         'location': ', '.join(p for p in (located.city, located.region, located.country) if p) if located else None,
+        'network': describe(ip),
+        'timezones': [{'timezone': tz, 'mismatch': tz_mismatch(tz, country_code)} for tz in timezones],
         'failures_24h': rows.filter(SecurityEvent.ts >= since, SecurityEvent.event.in_(FAILURE_EVENTS)).count(),
         'sign_ins': by_event.get('login.success', 0),
         'failures': sum(by_event.get(e, 0) for e in FAILURE_EVENTS),
         'sign_ups': by_event.get('signup', 0) + by_event.get('hr.signup', 0),
         'rejected_sign_ups': by_event.get('signup.rejected', 0),
         'accounts': accounts,
-        'events': [_serialize(e) for e in rows.order_by(SecurityEvent.id.desc()).limit(50)],
+        'events': [_serialize(e) for e in recent[:50]],
         'retention_days': retention_days(),
     }
 
@@ -193,6 +220,7 @@ def recent_failed_emails(db, ip: str, seconds: int) -> list[str]:
 def summary(db, now: datetime | None = None) -> dict:
     from sqlalchemy import func
     from backend.app.core.geoip import available
+    from backend.app.core import network_intel
     from backend.app.models.security_event import SecurityEvent
     now = now or datetime.utcnow()
     since = now - timedelta(hours=24)
@@ -219,10 +247,14 @@ def summary(db, now: datetime | None = None) -> dict:
         'sign_ups': count('signup', 'hr.signup'),
         'unique_ips': recent.filter(SecurityEvent.ip.isnot(None)).with_entities(func.count(func.distinct(SecurityEvent.ip))).scalar() or 0,
         'admin_actions': recent.filter(SecurityEvent.event.like('admin.%'), SecurityEvent.event != 'admin.security_viewed').count(),
-        'suspicious_ips': [{'ip': ip, 'failures': n, 'last_seen': last.isoformat() + 'Z', 'country': country, 'accounts': accounts}
+        'suspicious_ips': [{'ip': ip, 'failures': n, 'last_seen': last.isoformat() + 'Z', 'country': country, 'accounts': accounts,
+                            'network': network_intel.describe(ip)}
                            for ip, n, last, country, accounts in suspicious],
+        'hosting_sign_ups': len(_hosting_ips(recent.filter(SecurityEvent.event.in_(('signup', 'hr.signup'))))),
+        'hosting_sign_ins': len(_hosting_ips(recent.filter(SecurityEvent.event == 'login.success'))),
         'top_countries': [{'country': c, 'sign_ins': n} for c, n in countries],
         'geolocation_enabled': available(),
+        'network_lookup_enabled': network_intel.available(),
         'retention_days': retention_days(),
         'event_types': EVENTS,
     }
@@ -236,13 +268,15 @@ def retention_days() -> int:
         return 90
 
 
-def csv_rows(db, *, event=None, category=None, q=None, ip=None, user_id=None, limit: int = 10000):
+def csv_rows(db, *, event=None, category=None, q=None, ip=None, user_id=None, limit: int = 10000, network=None):
+    from backend.app.core.network_intel import describe
     from backend.app.models.security_event import SecurityEvent
     yield ['time_utc', 'event', 'description', 'portal', 'account', 'ip', 'country', 'region', 'city',
-           'user_agent', 'details']
+           'network_type', 'network_owner', 'asn', 'browser_time_zone', 'user_agent', 'details']
     import json
-    query = _filtered(db, event=event, category=category, q=q, ip=ip, user_id=user_id)
+    query = _filtered(db, event=event, category=category, q=q, ip=ip, user_id=user_id, network=network)
     for e in query.order_by(SecurityEvent.id.desc()).limit(max(1, min(limit, 50000))):
+        net = describe(e.ip) or {}
         yield [e.ts.isoformat() + 'Z', e.event, EVENTS.get(e.event, e.event), e.portal or '', e.email or '',
-               e.ip or '', e.country or '', e.region or '', e.city or '', e.user_agent or '',
-               json.dumps(e.details) if e.details else '']
+               e.ip or '', e.country or '', e.region or '', e.city or '', net.get('label') or '', net.get('org') or '',
+               net.get('asn') or '', _timezone(e) or '', e.user_agent or '', json.dumps(e.details) if e.details else '']
