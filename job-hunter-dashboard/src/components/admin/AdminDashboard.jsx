@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Briefcase, Building2, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, Megaphone, Play, RefreshCw, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users } from 'lucide-react';
+import { Activity, Briefcase, Building2, Contact, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, Megaphone, Play, RefreshCw, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
 import { adminGet, adminPost, ago, message, needsMfaEnrollment } from './adminApi';
 import MfaSetup from './MfaSetup';
 import { Banner, Button, ConfirmDialog, Spinner } from './ui';
@@ -17,6 +17,8 @@ import GrowthTab from './tabs/GrowthTab';
 import ContentTab from './tabs/ContentTab';
 import AccessTab from './tabs/AccessTab';
 import LegalTab from './tabs/LegalTab';
+import FinanceTab from './tabs/FinanceTab';
+import TeamTab from './tabs/TeamTab';
 
 const GRAFANA_URL = import.meta.env.VITE_GRAFANA_URL || '';
 const TAB_ALIASES = { hr: 'employers', stats: 'overview', apps: 'jobs', automation: 'ops', ai: 'ops' };
@@ -36,10 +38,13 @@ const TABS = [
   ['audit', 'Audit log', ScrollText, p => has(p, 'admin:access')],
   ['access', 'Access control', UserCog, p => has(p, 'users:manage_roles')],
   ['legal', 'Legal', Scale, p => has(p, 'legal:manage')],
+  ['finance', 'Finance', Wallet, p => has(p, 'finance:read')],
+  ['team', 'My team', Contact, p => p.length > 0],
 ];
-const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel' };
+const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
+  finance_manager: 'Finance manager', finance_analyst: 'Finance analyst' };
 // One cheap call per first tab to learn whether two-step verification is still needed.
-const PROBE = { overview: '/console/analytics', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal' };
+const PROBE = { overview: '/console/analytics', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', finance: '/console/finance', team: '/console/team' };
 
 function initialTab(allowed) {
   const requested = new URLSearchParams(window.location.search).get('tab') || '';
@@ -192,6 +197,8 @@ export default function AdminDashboard() {
         {tab === 'content' && <ContentTab />}
         {tab === 'access' && <AccessTab notify={setToast} confirm={setDialog} />}
         {tab === 'legal' && <LegalTab notify={setToast} confirm={setDialog} />}
+        {tab === 'finance' && <FinanceTab />}
+        {tab === 'team' && <TeamTab />}
       </main>
       <ConfirmDialog dialog={dialog} onClose={() => setDialog(null)} />
     </div>
@@ -229,6 +236,8 @@ function TeamConsole({ profile, tabs, tab, goTo, toast, setToast, staffError, di
         {tab === 'support' && <SupportTab notify={setToast} />}
         {tab === 'slack' && <SlackTab notify={setToast} />}
         {tab === 'legal' && <LegalTab notify={setToast} confirm={setDialog} />}
+        {tab === 'finance' && <FinanceTab onError={staffError} />}
+        {tab === 'team' && <TeamTab onError={staffError} />}
       </main>
       <ConfirmDialog dialog={dialog} onClose={() => setDialog(null)} />
     </div>

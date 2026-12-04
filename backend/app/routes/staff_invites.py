@@ -64,6 +64,7 @@ def accept(body: InviteToken, request: Request, background: BackgroundTasks, db:
     user = db.query(User).filter(User.id == current_user.id).with_for_update().first()
     previous = user.role
     user.role, user.is_admin = invite.role, invite.role == 'super_admin'
+    user.staff_department = invite.department     # None: the role's usual department
     invite.status, invite.responded_at, invite.confidentiality_agreed = 'accepted', datetime.utcnow(), True
     revoke_all_sessions(db, user)          # new access starts with a fresh sign-in (and two-step setup)
     db.commit()

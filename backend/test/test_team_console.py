@@ -343,3 +343,89 @@ def test_resend_issues_a_new_link_and_removal_is_immediate(ctx, monkeypatch):
     assert db.query(User).filter_by(email=NOBODY).one().role == 'product_manager'
     res = client.put(f'/api/v1/rbac/users/{person.id}/role', json={'role': None}, headers=auth(OWNER)).json()
     assert res['status'] == 'removed' and db.query(User).filter_by(email=NOBODY).one().role is None
+
+
+# ── Departments, My team and Finance ─────────────────────────────────────────
+
+def add_staff(db, email, role, name, department=None):
+    user = User(email=email, full_name=name, hashed_password=secrets.token_urlsafe(), is_verified=True, role=role,
+                staff_department=department, totp_enabled_at=datetime.utcnow())
+    db.add(user)
+    db.commit()
+    return user
+
+
+def test_my_team_shows_only_my_department_without_contact_details(ctx):
+    client, db = ctx
+    add_staff(db, 'smm2@example.com', 'social_media_manager', 'Sade Social')
+    add_staff(db, 'fin@example.com', 'finance_manager', 'Femi Finance')
+    team = client.get('/api/v1/console/team', headers=auth(SMM)).json()
+    assert team['my_department']['key'] == 'marketing' and team['all_departments'] is False
+    (marketing,) = team['departments']
+    assert marketing['key'] == 'marketing' and {m['name'] for m in marketing['members']} == {'Team member', 'Sade Social'}
+    assert all(set(m) == {'id', 'name', 'initials', 'role', 'role_label', 'is_you'} for m in marketing['members'])
+    assert 'example.com' not in str(team)                     # no email addresses at all
+    everyone = client.get('/api/v1/console/team', headers=auth(OWNER)).json()
+    assert everyone['all_departments'] is True
+    assert {d['key'] for d in everyone['departments']} >= {'leadership', 'product', 'marketing', 'finance'}
+    assert client.get('/api/v1/console/team', headers=auth(NOBODY)).status_code == 403
+
+
+def test_department_is_chosen_on_invitation_and_can_be_moved_without_changing_access(ctx, monkeypatch):
+    client, db = ctx
+    links = []
+    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a: links.append(a[-1]) or True)
+    person = db.query(User).filter_by(email=NOBODY).one()
+    assert client.put(f'/api/v1/rbac/users/{person.id}/role', json={'role': 'finance_analyst', 'department': 'nowhere'},
+                      headers=auth(OWNER)).status_code == 422
+    client.put(f'/api/v1/rbac/users/{person.id}/role', json={'role': 'finance_analyst', 'department': 'operations'},
+               headers=auth(OWNER))
+    assert client.get('/api/v1/rbac/invitations', headers=auth(OWNER)).json()[0]['department'] == 'operations'
+    client.post('/api/v1/staff-invites/accept', json={'token': links[-1], 'confidentiality': True}, headers=auth(NOBODY))
+    db.expire_all()
+    person = db.query(User).filter_by(email=NOBODY).one()
+    assert person.role == 'finance_analyst' and person.staff_department == 'operations'
+    person.totp_enabled_at, person.token_version = datetime.utcnow(), 0; db.commit()   # signed in again
+    assert client.get('/api/v1/auth/me', headers=auth(NOBODY)).json()['department'] == 'operations'
+
+    moved = client.put(f'/api/v1/rbac/users/{person.id}/department', json={'department': None}, headers=auth(OWNER)).json()
+    assert moved == {'id': person.id, 'department': 'finance', 'department_chosen': None}   # back to the role's usual one
+    assert client.put(f'/api/v1/rbac/users/{person.id}/department', json={'department': 'finance'},
+                      headers=auth(PM)).status_code == 403
+    holders = {u['email']: u for u in client.get('/api/v1/rbac/users', headers=auth(OWNER)).json()}
+    assert holders[NOBODY]['department'] == 'finance' and holders[PM]['department'] == 'product'
+    assert client.get('/api/v1/rbac/departments', headers=auth(OWNER)).json()['role_defaults']['finance_manager'] == 'finance'
+    client.put(f'/api/v1/rbac/users/{person.id}/role', json={'role': None}, headers=auth(OWNER))
+    db.expire_all()
+    assert db.query(User).filter_by(email=NOBODY).one().staff_department is None
+
+
+def test_finance_figures_and_who_sees_the_accounts_behind_them(ctx):
+    client, db = ctx
+    add_staff(db, 'fm@example.com', 'finance_manager', 'Fola Manager')
+    add_staff(db, 'fa@example.com', 'finance_analyst', 'Ada Analyst')
+    payer = User(email='payer@example.com', full_name='Paying Customer', hashed_password='x', is_verified=True)
+    late = User(email='late@example.com', full_name='Late Payer', hashed_password='x', is_verified=True)
+    db.add_all([payer, late]); db.commit()
+    db.add_all([Subscription(user_id=payer.id, plan='pro', status='active'),
+                Subscription(user_id=late.id, plan='enterprise', status='past_due'),
+                GrowthCounter(kind='plan:upgraded', day=date.today(), count=2),
+                GrowthCounter(kind='plan:payment_failed', day=date.today(), count=1)])
+    db.commit()
+
+    manager = client.get('/api/v1/console/finance', headers=auth('fm@example.com')).json()
+    assert manager['estimated_mrr'] == 19 and manager['active_paid'] == 1 and manager['past_due'] == 1
+    assert manager['monthly'][-1] == {'month': date.today().strftime('%Y-%m'), 'upgrades': 2, 'cancellations': 0,
+                                      'payment_failures': 1}
+    assert [a['email'] for a in manager['attention']] == ['late@example.com']
+    assert 'Stripe is the source of truth' in manager['mrr_note']
+
+    analyst = client.get('/api/v1/console/finance', headers=auth('fa@example.com')).json()
+    assert analyst['can_see_customers'] is False and 'attention' not in analyst and 'example.com' not in str(analyst)
+    csv_text = client.get('/api/v1/console/finance.csv', headers=auth('fa@example.com')).text
+    assert csv_text.startswith('month,upgrades') and 'late@example.com' not in csv_text
+
+    for email in (PM, SMM, NOBODY):
+        assert client.get('/api/v1/console/finance', headers=auth(email)).status_code == 403
+    assert client.get('/api/v1/admin/overview', headers=auth('fm@example.com')).status_code == 403
+    assert 'finance:customers' in client.get('/api/v1/rbac/matrix', headers=auth(OWNER)).json()['roles']['super_admin']['permissions']

@@ -85,6 +85,7 @@ class StaffInvitation(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     role = Column(String(64), nullable=False)
+    department = Column(String(30), nullable=True)      # applied on acceptance; see services/departments.py
     token_hash = Column(String(64), unique=True, nullable=False)
     status = Column(String(16), nullable=False, default="pending")   # pending|accepted|declined|cancelled
     invited_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
