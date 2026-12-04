@@ -1,4 +1,7 @@
-"""Download the MaxMind GeoLite2 City database used for security-event locations.
+"""Download the MaxMind GeoLite2 City and ASN databases used for security events.
+
+City gives the approximate location; ASN gives the network owner (used to flag
+VPN and hosting networks, see core/network_intel.py).
 
     MAXMIND_LICENSE_KEY=... python -m backend.scripts.download_geoip
 
@@ -14,23 +17,19 @@ import time
 import urllib.request
 
 from backend.app.core.geoip import db_path
+from backend.app.core.network_intel import asn_db_path
 
-URL = ('https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City'
+URL = ('https://download.maxmind.com/app/geoip_download?edition_id={edition}'
        '&license_key={key}&suffix=tar.gz')
 MAX_AGE_SECONDS = 7 * 24 * 3600
 
 
-def main() -> int:
-    key = os.getenv('MAXMIND_LICENSE_KEY', '').strip()
-    target = db_path()
-    if not key:
-        print('geoip: MAXMIND_LICENSE_KEY not set; security events will have no location.')
-        return 0
+def _fetch(key: str, edition: str, target: str) -> None:
     if os.path.isfile(target) and time.time() - os.path.getmtime(target) < MAX_AGE_SECONDS:
-        print('geoip: database is current.')
-        return 0
+        print(f'geoip: {edition} is current.')
+        return
     try:
-        with urllib.request.urlopen(URL.format(key=key), timeout=60) as response:
+        with urllib.request.urlopen(URL.format(edition=edition, key=key), timeout=60) as response:
             payload = response.read()
         with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as archive:
             member = next(m for m in archive.getmembers() if m.name.endswith('.mmdb'))
@@ -40,10 +39,19 @@ def main() -> int:
         with open(tmp, 'wb') as fh:
             fh.write(data)
         os.replace(tmp, target)
-        print(f'geoip: database saved to {target}.')
+        print(f'geoip: {edition} saved to {target}.')
     except Exception as exc:  # the API must start even if MaxMind is unreachable
         # The URL contains the licence key: never print it or the exception text.
-        print(f'geoip: download failed ({type(exc).__name__}); continuing without location.', file=sys.stderr)
+        print(f'geoip: {edition} download failed ({type(exc).__name__}); continuing without it.', file=sys.stderr)
+
+
+def main() -> int:
+    key = os.getenv('MAXMIND_LICENSE_KEY', '').strip()
+    if not key:
+        print('geoip: MAXMIND_LICENSE_KEY not set; security events will have no location or network.')
+        return 0
+    _fetch(key, 'GeoLite2-City', db_path())
+    _fetch(key, 'GeoLite2-ASN', asn_db_path())
     return 0
 
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, Briefcase, Download, KeyRound, LogOut, PauseCircle, PlayCircle, Trash2, X } from 'lucide-react';
 import { adminDelete, adminGet, adminPatch, adminPost, ago, device, downloadCsv, eventTone, initials, message, num, when } from '../adminApi';
+import { NetworkChip } from '../NetworkInfo';
 import { Banner, Button, Chip, Empty, Menu, Pager, SearchInput, Segmented, Select, Spinner, Td, Th, card } from '../ui';
 
 const ROLE = {
@@ -203,7 +204,8 @@ export default function UsersTab({ notify, confirm, focus, duplicateCount, onCha
                         : <span className="capitalize">{u.plan || '—'}</span>}</Td>
                       <Td><div className="flex flex-wrap gap-1"><Chip tone={statusTone} title={u.suspended_reason || ''}>{statusLabel}</Chip>
                         {u.mfa_enabled && <Chip tone="green">2FA</Chip>}{u.force_password_reset && <Chip tone="amber">Reset required</Chip>}</div></Td>
-                      <Td className="text-slate-600 whitespace-nowrap" title={u.last_login_ip || ''}>{u.last_login_at ? <>{ago(u.last_login_at)}{u.last_login_location ? ` · ${u.last_login_location}` : ''}</> : 'Never'}</Td>
+                      <Td className="text-slate-600 whitespace-nowrap" title={u.last_login_ip || ''}>{u.last_login_at ? <>{ago(u.last_login_at)}{u.last_login_location ? ` · ${u.last_login_network === 'hosting' ? 'VPN exit · ' : ''}${u.last_login_location}` : ''}
+                        {u.last_login_network === 'hosting' && <span className="ml-1.5"><NetworkChip network={{ type: 'hosting' }} short /></span>}</> : 'Never'}</Td>
                       <Td className="text-slate-500 whitespace-nowrap">{u.created_at ? new Date(u.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'}</Td>
                       <Td className="text-right"><Menu label={`Actions for ${u.email}`} items={actions(u)} /></Td>
                     </tr>);

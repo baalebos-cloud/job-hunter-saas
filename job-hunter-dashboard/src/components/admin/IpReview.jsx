@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Ban, LockOpen, ShieldCheck, X } from 'lucide-react';
 import { adminDelete, adminGet, adminPost, ago, device, eventTone, message, num, when } from './adminApi';
 import { Banner, Button, Chip, Empty, Spinner } from './ui';
+import { NetworkChip, TimezoneChip, isVpn, networkTitle } from './NetworkInfo';
 
 const minutes = (s) => (s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`);
 
@@ -63,7 +64,7 @@ export default function IpReview({ ip, onClose, onChanged, onShowInLog, notify, 
         <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-5 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-semibold text-slate-900 font-mono break-all">{ip}</h2>
-            <p className="text-xs text-slate-500">{data?.location || 'Location unknown'} · IP review</p>
+            <p className="text-xs text-slate-500">{data?.location ? `${isVpn(data.network) ? 'VPN exit · ' : ''}${data.location}` : 'Location unknown'} · IP review</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1 rounded-lg hover:bg-slate-100"><X size={18} /></button>
         </div>
@@ -96,6 +97,25 @@ export default function IpReview({ ip, onClose, onChanged, onShowInLog, notify, 
                   <div className="mt-3"><Button size="sm" icon={LockOpen} onClick={lift}>Lift lockout</Button></div>
                 )}
               </div>
+            </section>
+
+            <section aria-label="Network" className={`rounded-xl border p-4 text-sm ${isVpn(data.network) ? 'border-amber-200 bg-amber-50' : 'border-slate-200'}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-slate-900">Network</span>
+                <span className="text-slate-700">{data.network ? networkTitle(data.network).split('. ')[0] : 'Unknown (network lookup not available)'}</span>
+                <NetworkChip network={data.network} />
+              </div>
+              <p className="mt-1 text-xs text-slate-600">{isVpn(data.network)
+                ? 'This address belongs to a VPN, cloud or hosting provider. The city above is where the server is, not the person; many people can share it. Use the accounts and time zones below to judge it.'
+                : 'Location from an IP address is approximate: the city at best, never a street address.'}</p>
+              {data.timezones?.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                  Browser time zones seen:
+                  {data.timezones.map(t => t.mismatch
+                    ? <TimezoneChip key={t.timezone} timezone={t.timezone} mismatch />
+                    : <Chip key={t.timezone} tone="slate">{t.timezone.replace(/_/g, ' ')}</Chip>)}
+                </div>
+              )}
             </section>
 
             <section aria-label="Summary" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -134,6 +154,7 @@ export default function IpReview({ ip, onClose, onChanged, onShowInLog, notify, 
                     <li key={e.id} className="px-3 py-2.5 text-sm">
                       <div className="flex items-center gap-2">
                         <Chip tone={eventTone(e.event)}>{e.label}</Chip>
+                        <TimezoneChip timezone={e.timezone} mismatch={e.timezone_mismatch} />
                         <span className="text-xs text-slate-400 ml-auto" title={when(e.ts)}>{ago(e.ts)}</span>
                       </div>
                       <div className="mt-1 text-xs text-slate-500 break-all">{[e.email, e.portal, device(e.user_agent)].filter(Boolean).join(' · ')}</div>
