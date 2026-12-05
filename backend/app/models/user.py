@@ -196,3 +196,5 @@ class ProfileResume(Base):
     # applying uses only this server-side copy, never values sent by the browser.
     extracted    = Column(JSON, nullable=True)
     extracted_at = Column(DateTime, nullable=True)
+    # ATS readability report for this file (services/ats_check.py): no resume text.
+    ats_check    = Column(JSON, nullable=True)

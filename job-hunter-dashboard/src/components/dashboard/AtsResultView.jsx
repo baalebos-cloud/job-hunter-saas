@@ -4,6 +4,7 @@ import { AlertTriangle, Check, Download, ExternalLink, FileText, Loader2, Pencil
 import { apiErrorMessage, filenameFromDisposition } from '../../lib/session';
 import PdfPreview from '../common/PdfPreview';
 import ResumeEditPanel from './ResumeEditPanel';
+import AtsReadability from '../common/AtsReadability';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -184,6 +185,17 @@ export default function AtsResultView({ data: initialData, jobId }) {
                 {regenerating ? 'Regenerating…' : `Add ${selected.length || ''} and regenerate`}</button>
             </div>)}
         </section>
+
+        {(data.ats_check || data.source_check) && (
+          <section className={`${card} p-5 space-y-3`} aria-labelledby="readability-title">
+            <div>
+              <h2 id="readability-title" className="font-semibold text-slate-900">ATS readability</h2>
+              <p className="text-xs text-slate-500">Can an applicant tracking system read the file? Separate from job match.</p>
+            </div>
+            <AtsReadability report={data.ats_check} title="This tailored resume" defaultOpen={false} />
+            {data.source_check && <AtsReadability report={data.source_check} title="The file you uploaded" defaultOpen={false}
+              subtitle={data.ats_check && data.source_check.score < data.ats_check.score ? 'Use the tailored file when you apply: it reads better.' : undefined} />}
+          </section>)}
 
         <section className={`${card} p-5 text-sm`} aria-labelledby="changes-title">
           <h2 id="changes-title" className="font-semibold text-slate-900">What changed</h2>

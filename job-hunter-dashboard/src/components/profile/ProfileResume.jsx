@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Download, FileText, Loader2, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { errorText } from '../../lib/session';
+import AtsReadability from '../common/AtsReadability';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -124,6 +125,9 @@ export default function ProfileResume({ onProfile, notify, card }) {
           <Upload className="mx-auto mb-2 text-slate-400" size={22} />Upload your resume, <span className="font-semibold text-emerald-700">PDF or Word</span>
           <span className="block text-xs text-slate-500 mt-1">Up to 10 MB. Only you can see it.</span></button>
       )}
+      {meta?.ats_check && (
+        <div className="mt-3"><AtsReadability report={meta.ats_check} title="How applicant tracking systems read this file"
+          subtitle="Checked every time you upload. Tailoring on Baalebos always produces an ATS-safe file." /></div>)}
       {meta && (
         <button type="button" onClick={read} disabled={!!busy}
           className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2.5">

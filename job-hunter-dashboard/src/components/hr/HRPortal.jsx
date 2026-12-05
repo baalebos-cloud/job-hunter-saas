@@ -14,6 +14,7 @@ import InterviewPlanDialog from './InterviewPlanDialog';
 import EditJobDialog from './EditJobDialog';
 import CompanyPanel from './CompanyPanel';
 import { defaultApplicationForm, formProblems } from '../../lib/applicationForm';
+import { ReadabilityBadge } from '../common/AtsReadability';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -647,6 +648,7 @@ export default function HRPortal() {
                               <p className="font-medium text-slate-900">{app.applicant_name}</p>
                               <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${current.cls}`}>{current.label}</span>
                               {app.stage && app.status !== 'rejected' && <span className="text-xs text-slate-500">Stage: {app.stage}</span>}
+                              <ReadabilityBadge report={app.readability} prefix="ATS readable" />
                             </div>
                             <p className="text-sm text-slate-500 truncate">{app.applicant_email}</p>
                             <p className="text-xs text-slate-400 mt-0.5">

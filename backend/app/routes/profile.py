@@ -239,7 +239,8 @@ def _resume_meta(record) -> dict | None:
         return None
     return {"filename": record.filename, "size_bytes": record.size_bytes,
             "uploaded_at": record.uploaded_at.isoformat() + "Z",
-            "read_at": record.extracted_at.isoformat() + "Z" if record.extracted_at else None}
+            "read_at": record.extracted_at.isoformat() + "Z" if record.extracted_at else None,
+            "ats_check": record.ats_check}
 
 
 def _profile_resume(db, user):
@@ -248,8 +249,15 @@ def _profile_resume(db, user):
 
 
 @router.get("/resume")
-def get_profile_resume(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return {"resume": _resume_meta(_profile_resume(db, current_user))}
+async def get_profile_resume(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from fastapi.concurrency import run_in_threadpool
+    from backend.app.services import ats_check
+    record = _profile_resume(db, current_user)
+    if record is not None and (record.ats_check or {}).get("version") != ats_check.VERSION:
+        # Resumes kept before the check existed (or checked by an older version) are checked once here.
+        record.ats_check = await run_in_threadpool(ats_check.check, record.content, record.filename)
+        db.commit()
+    return {"resume": _resume_meta(record)}
 
 
 @router.post("/resume")
@@ -268,6 +276,9 @@ async def upload_profile_resume(file: UploadFile = File(...), current_user: User
     record = _profile_resume(db, current_user) or ProfileResume(user_id=current_user.id)
     record.filename, record.content, record.size_bytes = filename, content, len(content)
     record.uploaded_at, record.extracted, record.extracted_at = datetime.utcnow(), None, None
+    # Every upload passes through the ATS readability check. It never blocks the upload.
+    from backend.app.services import ats_check
+    record.ats_check = await run_in_threadpool(ats_check.check, content, filename)
     db.add(record)
     db.commit()
     return {"resume": _resume_meta(record)}

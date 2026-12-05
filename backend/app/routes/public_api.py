@@ -256,6 +256,8 @@ def resume_status(task_id: str, db: Session = Depends(get_db), user: User = Depe
         body.update(match_before=scores.get('before', analysis.get('original_score')),
                     match_after=scores.get('after', analysis.get('overall_score')),
                     missing_keywords=(analysis.get('suggested_skills') or analysis.get('missing_list') or [])[:20],
+                    ats_readability={'uploaded': (analysis.get('source_check') or {}).get('score'),
+                                     'prepared': (analysis.get('ats_check') or {}).get('score')},
                     links=_links(task_id))
     elif record.status == 'failed':
         body['error'] = record.error or 'Resume preparation failed. Please retry.'

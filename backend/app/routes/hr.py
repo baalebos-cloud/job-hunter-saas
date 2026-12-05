@@ -236,6 +236,8 @@ def job_applications(
             "applicant_country": (a.applicant_details or {}).get("country") or (a.user.country if a.user else None),
             "career_track": a.user.career_track if a.user else None,
             "ats_score": a.ats_score,
+            # How well an ATS reads the resume sent (None for external or older applications).
+            "readability": a.readability,
             "status": a.status,
             "stage_id": a.stage_id,
             "stage": stage_names.get(a.stage_id),
