@@ -254,3 +254,21 @@ def test_suggestions_need_a_person_and_quotes_must_be_verbatim(client, db, model
     assert ai.verified('moved our "legacy" postgres', src) == 'moved our “legacy” Postgres'
     assert ai.verified('led a team of 6 engineers', src) is None
     assert ai.verified('ed a team of 5', src) is None                     # whole words only
+
+
+def test_sending_locks_the_applicant_row(client, db, mail, monkeypatch, setup):
+    """Two teammates sending at once: the applicant row is locked before the open-interview check."""
+    from sqlalchemy.orm import Query
+    locked = []
+    real = Query.with_for_update
+
+    def spy(self, *a, **k):
+        locked.append([d['entity'] for d in self.column_descriptions])
+        return real(self, *a, **k)
+    monkeypatch.setattr(Query, 'with_for_update', spy)
+    enable(client)
+    save_setup(client, setup)
+    assert send(client, setup).status_code == 201
+    assert [Application] in locked
+    assert send(client, setup).status_code == 409                        # the second send sees the first
+    assert db.query(AiInterview).count() == 1
