@@ -3,7 +3,7 @@ import axios from 'axios';
 import {
   Briefcase, Users, CalendarCheck, Plus, MapPin, Wallet, Building2, Globe2, Trash2,
   BadgeCheck, CheckCircle2, AlertCircle, X, ExternalLink, Inbox, ClipboardList, UsersRound,
-  Pencil, ListOrdered, Settings2, BarChart3,
+  Pencil, ListOrdered, Settings2, BarChart3, Bot,
 } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import ApplicationFormBuilder from './ApplicationFormBuilder';
@@ -17,6 +17,7 @@ import EditJobDialog from './EditJobDialog';
 import CompanyPanel from './CompanyPanel';
 import Reports from './Reports';
 import { OfferSettings } from './Offers';
+import { AiInterviewSettings, AiInterviewSetupDialog } from './AiInterview';
 import { defaultApplicationForm, formProblems } from '../../lib/applicationForm';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
@@ -86,7 +87,9 @@ export default function HRPortal() {
   const [tab, setTab] = useState('post');
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
-  const [notice, setNotice] = useState(null);   // { type: 'success' | 'error', text }
+  const [notice, setNoticeRaw] = useState(null);   // { type: 'success' | 'error', text }
+  // Children pass either { type, text } or a plain success message.
+  const setNotice = n => setNoticeRaw(typeof n === 'string' ? { type: 'success', text: n } : n);
   const [categoryQuery, setCategoryQuery] = useState('Software Engineer');
   const [showCatSuggestions, setShowCatSuggestions] = useState(false);
   const catRef = useRef(null);
@@ -97,6 +100,7 @@ export default function HRPortal() {
   const [company, setCompany] = useState(null);           // departments, offices, default plan
   const [editJob, setEditJob] = useState(null);
   const [planJob, setPlanJob] = useState(null);
+  const [aiJob, setAiJob] = useState(null);
   const [jobFilter, setJobFilter] = useState({ status: 'open', department: '', office: '' });
 
   useEffect(() => {
@@ -262,6 +266,7 @@ export default function HRPortal() {
         <EditJobDialog job={editJob} company={company} onClose={() => setEditJob(null)}
           onSaved={text => { setEditJob(null); setNotice({ type: 'success', text }); loadJobs(); }} />
       )}
+      {aiJob && <AiInterviewSetupDialog job={aiJob} onClose={() => setAiJob(null)} onNotice={setNotice} />}
       {planJob && (
         <InterviewPlanDialog job={planJob} canEdit={can('post_jobs')} onClose={() => setPlanJob(null)}
           onSaved={text => { setPlanJob(null); setNotice({ type: 'success', text }); loadJobs(); }} />
@@ -326,6 +331,8 @@ export default function HRPortal() {
         <div className="space-y-6">
           <CompanyPanel company={company} onChange={setCompany} onNotice={setNotice} />
           <OfferSettings initial={workspace?.offer_approval_required} onNotice={setNotice} />
+          {can('manage_team') && <AiInterviewSettings initial={workspace?.ai_interviews_enabled} onNotice={setNotice}
+            onChange={enabled => setWorkspace(w => ({ ...w, ai_interviews_enabled: enabled }))} />}
         </div>
       )}
 
@@ -540,6 +547,8 @@ export default function HRPortal() {
                           {can('post_jobs') && <button onClick={() => setEditJob(job)} className={actionCls}><Pencil size={15} />Edit</button>}
                           <button onClick={() => setPlanJob(job)} className={actionCls}><ListOrdered size={16} />Interview plan</button>
                           {can('post_jobs') && <button onClick={() => setHiringTeamJob(job)} className={actionCls}><UsersRound size={16} />Hiring team</button>}
+                          {!job.url && can('post_jobs') && workspace?.ai_interviews_enabled && (
+                            <button onClick={() => setAiJob(job)} className={actionCls}><Bot size={16} />AI interview</button>)}
                           {!job.url && can('post_jobs') && (
                             <button onClick={() => setFormEditor({ job, value: job.application_form || defaultApplicationForm(), saving: false, error: '' })} className={actionCls}>
                               <ClipboardList size={16} />Application form</button>)}
@@ -566,7 +575,7 @@ export default function HRPortal() {
           <button onClick={() => setTab('my-jobs')} className="mt-4 text-sm font-medium text-emerald-700 hover:text-emerald-800">Go to job postings →</button>
         </div>
       ) : (
-        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} canOffer={can('make_offers')} company={dashboard?.company}
+        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} canOffer={can('make_offers')} aiEnabled={Boolean(workspace?.ai_interviews_enabled)} company={dashboard?.company}
           onBack={() => setTab('my-jobs')} onReload={() => loadApplications(selectedJob)} onNotice={setNotice}
           viewResume={viewResume} loadingResume={loadingResume} resumeError={resumeError} />
       ))}

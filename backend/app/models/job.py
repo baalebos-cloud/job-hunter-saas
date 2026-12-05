@@ -40,5 +40,7 @@ class Job(Base):
     company_logo = Column(String(500), nullable=True)            # https URL from the source, when provided
     # Jobs posted on Baalebos: what the employer asks applicants (see services/application_form.py).
     application_form = Column(JSON, nullable=True)
+    # The job's written AI interview: {stage_id, questions:[{id,text}], look_for:[label], follow_ups, deadline_days}.
+    ai_interview = Column(JSON, nullable=True)
 
     applications = relationship("Application", back_populates="job")

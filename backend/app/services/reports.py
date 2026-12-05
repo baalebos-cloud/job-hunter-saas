@@ -199,6 +199,15 @@ def build(db: Session, jobs: list[Job], *, days: int, company, single_job: bool,
                 not_due += 1
     due_total = on_time + late + missing
 
+    # Written AI interviews (for applications in the period)
+    from backend.app.models.ai_interview import AiInterview
+    from backend.app.services import ai_interviews as ai_svc
+    ai_counts = Counter(ai_svc.status_of(r, now) for r in
+                        db.query(AiInterview).filter(AiInterview.application_id.in_(app_ids or [-1])))
+    ai_block = {'sent': sum(ai_counts.values()), 'completed': ai_counts['completed'],
+                'asked_for_a_person': ai_counts['opted_out'], 'not_finished_yet': ai_counts['sent'] + ai_counts['in_progress'],
+                'expired': ai_counts['expired'], 'cancelled': ai_counts['cancelled']}
+
     return {
         'period': {'days': days, 'label': PERIODS.get(days, f'Last {days} days'),
                    'from': since.date().isoformat() if since else None, 'to': now.date().isoformat()},
@@ -210,6 +219,7 @@ def build(db: Session, jobs: list[Job], *, days: int, company, single_job: bool,
         'sources': source_rows,
         'declines': decline_rows,
         'offers': offer_block,
+        'ai_interviews': ai_block,
         'scorecards': {'on_time': on_time, 'late': late, 'missing': missing, 'not_due_yet': not_due,
                        'on_time_pct': round(100 * on_time / due_total) if due_total else None,
                        'grace_hours': int(SCORECARD_GRACE.total_seconds() // 3600)},
@@ -241,6 +251,9 @@ def csv_rows(report: dict) -> list[list]:
               'awaiting_answer': 'Awaiting an answer', 'withdrawn_after_sending': 'Withdrawn after sending',
               'replaced_by_new_version': 'Replaced by a new version', 'acceptance_pct': 'Acceptance rate (%)'}
     rows += [['Offers', labels[k], '' if v is None else v] for k, v in report['offers'].items()]
+    ai_labels = {'sent': 'Sent', 'completed': 'Completed', 'asked_for_a_person': 'Asked for a person instead',
+                 'not_finished_yet': 'Not finished yet', 'expired': 'Expired', 'cancelled': 'Cancelled'}
+    rows += [['Written AI interviews', ai_labels[k], v] for k, v in report['ai_interviews'].items()]
     sc = report['scorecards']
     rows += [['Scorecards', f"Submitted within {sc['grace_hours']} hours", sc['on_time']],
              ['Scorecards', 'Submitted late', sc['late']], ['Scorecards', 'Missing', sc['missing']],

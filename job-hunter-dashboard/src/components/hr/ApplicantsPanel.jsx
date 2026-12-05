@@ -13,6 +13,7 @@ import { ReadabilityBadge } from '../common/AtsReadability';
 import ScheduleDialog from './ScheduleDialog';
 import { InterviewsPanel, NextInterview, ScorecardChip } from './Interviews';
 import { OfferChip, OfferDialog, OffersPanel } from './Offers';
+import { AiInterviewChip, AiInterviewPanel } from './AiInterview';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -142,7 +143,7 @@ function DeclineDialog({ apps, job, company, templates, onCancel, onConfirm, bus
   );
 }
 
-export default function ApplicantsPanel({ job, applications, canMove, canOffer, company, onBack, onReload, onNotice, viewResume, loadingResume, resumeError }) {
+export default function ApplicantsPanel({ job, applications, canMove, canOffer, aiEnabled, company, onBack, onReload, onNotice, viewResume, loadingResume, resumeError }) {
   const [view, setView] = useState('list');
   const [plan, setPlan] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -338,7 +339,7 @@ export default function ApplicantsPanel({ job, applications, canMove, canOffer, 
                       className={`rounded-xl border border-slate-200 bg-white p-3 shadow-sm ${canMove ? 'cursor-grab active:cursor-grabbing' : ''}`}>
                       <p className="text-sm font-medium text-slate-900 truncate">{app.applicant_name}</p>
                       <p className="text-xs text-slate-500">Job match {app.ats_score == null ? 'not assessed' : `${app.ats_score}%`}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1"><ScreeningChip screening={app.screening} /><ScorecardChip summary={app.scorecards} /><OfferChip offer={app.offer} /></div>
+                      <div className="mt-1.5 flex flex-wrap gap-1"><ScreeningChip screening={app.screening} /><ScorecardChip summary={app.scorecards} /><OfferChip offer={app.offer} /><AiInterviewChip item={app.ai_interview} /></div>
                       <NextInterview item={app.next_interview} />
                       {app.status === 'rejected' && app.decline_email_due_at && (
                         <p className="mt-1.5 text-xs text-rose-700">Email sends {hoursLeft(app.decline_email_due_at)}</p>)}
@@ -376,6 +377,7 @@ export default function ApplicantsPanel({ job, applications, canMove, canOffer, 
                         <ReadabilityBadge report={app.readability} prefix="ATS readable" />
                         <ScorecardChip summary={app.scorecards} />
                         <OfferChip offer={app.offer} />
+                        <AiInterviewChip item={app.ai_interview} />
                       </div>
                       <p className="text-sm text-slate-500 truncate">{app.applicant_email}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
@@ -412,7 +414,7 @@ export default function ApplicantsPanel({ job, applications, canMove, canOffer, 
                 </div>
                 <NextInterview item={app.next_interview} />
                 <DeclineNote app={app} canMove={canMove} onUndo={undo} busy={busy} />
-                {(app.details || app.answers?.length > 0 || app.requirements?.length > 0 || app.interview_count > 0 || app.scorecards || app.offer) && (<>
+                {(app.details || app.answers?.length > 0 || app.requirements?.length > 0 || app.interview_count > 0 || app.scorecards || app.offer || app.ai_interview || (aiEnabled && canMove)) && (<>
                   <button type="button" onClick={() => setOpen(o => (o === app.application_id ? null : app.application_id))} aria-expanded={isOpen}
                     className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800">
                     <ChevronDown size={15} className={isOpen ? 'rotate-180' : ''} />
@@ -423,6 +425,7 @@ export default function ApplicantsPanel({ job, applications, canMove, canOffer, 
                       <InterviewsPanel applicationId={app.application_id} canMove={canMove} onNotice={onNotice} reloadKey={reloadKey}
                         onChange={onReload} onReschedule={item => setScheduling({ app, existing: item })} />)}
                     {app.offer && <OffersPanel app={app} job={job} onNotice={onNotice} onChange={onReload} reloadKey={reloadKey} />}
+                    {(app.ai_interview || (aiEnabled && canMove)) && <AiInterviewPanel app={app} onNotice={onNotice} onChange={onReload} reloadKey={reloadKey} />}
                     <Requirements items={app.requirements} />{(app.details || app.answers?.length > 0) && <AnswersPanel app={app} />}</>}
                 </>)}
               </div>

@@ -74,6 +74,7 @@ export default function Reports({ jobs }) {
 
   const o = report?.offers;
   const sc = report?.scorecards;
+  const ai = report?.ai_interviews;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -145,6 +146,14 @@ export default function Reports({ jobs }) {
             </dl>
             <p className="mt-3 text-sm text-slate-700">{sc.on_time_pct == null ? 'No scorecards were due in this period.' : `${sc.on_time_pct}% of scorecards due were on time.`}</p>
           </Section>
+          {ai && ai.sent > 0 && (
+            <Section title="Written AI interviews" note="Counts only. AI does not score candidates, so there is no score to report.">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                {[['Sent', ai.sent], ['Completed', ai.completed], ['Asked for a person instead', ai.asked_for_a_person],
+                  ['Not finished yet', ai.not_finished_yet], ['Expired', ai.expired], ['Cancelled', ai.cancelled]].map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3 border-b border-slate-100 pb-1.5"><dt className="text-slate-600">{k}</dt><dd className="font-medium tabular-nums text-slate-900">{v}</dd></div>))}
+              </dl>
+            </Section>)}
         </div>
       </>}
     </div>

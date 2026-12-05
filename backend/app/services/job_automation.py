@@ -360,7 +360,20 @@ def run_tick(db, now=None):
     except Exception:  # noqa: BLE001 - offer expiry must not stop the tick
         db.rollback()
         expired = []
-    return {"queued_job_digests": queued, **result, "decline_emails_sent": declines, "offers_expired": len(expired)}
+    from backend.app.services import ai_interviews
+    try:
+        reminders = ai_interviews.due_reminders(db, now)
+        ai_expired = ai_interviews.expire_due(db, now)
+        db.commit()
+        for ai_id in reminders:
+            ai_interviews.notify(db, ai_id, 'reminder')
+        for ai_id in ai_expired:
+            ai_interviews.notify(db, ai_id, 'expired')
+    except Exception:  # noqa: BLE001 - interview reminders must not stop the tick
+        db.rollback()
+        reminders, ai_expired = [], []
+    return {"queued_job_digests": queued, **result, "decline_emails_sent": declines, "offers_expired": len(expired),
+            "ai_interview_reminders": len(reminders), "ai_interviews_expired": len(ai_expired)}
 
 
 def _job_alert_status(db):
