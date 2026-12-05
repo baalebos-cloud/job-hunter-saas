@@ -380,12 +380,14 @@ def logout_all(response: Response, current_user: User = Depends(get_current_user
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     from backend.app.dependencies.roles import is_owner, role_permissions
+    from backend.app.services.departments import department_of
     permissions = sorted(role_permissions(db, current_user.role)) if current_user.is_verified else []
     return {"id": current_user.id, "email": current_user.email,
             "full_name": current_user.full_name, "career_track": current_user.career_track,
             "country": current_user.country, "is_admin": is_owner(current_user),
             "is_hr": bool(current_user.is_hr and current_user.is_verified and current_user.hr_approved),
             "role": current_user.role, "permissions": permissions,
+            "department": department_of(current_user) if permissions else None,
             "mfa_enabled": bool(current_user.totp_enabled_at), "photo_url": current_user.photo_url}
 
 

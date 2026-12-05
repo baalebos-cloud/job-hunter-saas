@@ -51,6 +51,7 @@ class User(Base):
     # RBAC governance role (super_admin, security_auditor, engineering_lead,
     # compliance_officer, viewer); NULL for candidates and employers.
     role                = Column(String, nullable=True, index=True)
+    staff_department    = Column(String(30), nullable=True)   # see services/departments.py
     # Incremented on password reset / "log out everywhere": invalidates JWTs.
     token_version       = Column(Integer, default=0, nullable=False, server_default="0")
 

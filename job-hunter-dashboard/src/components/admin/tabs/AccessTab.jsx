@@ -10,6 +10,7 @@ const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}
 const LABELS = {
   super_admin: 'Super admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
   security_auditor: 'Security auditor', engineering_lead: 'Engineering lead', compliance_officer: 'Compliance officer', viewer: 'Viewer',
+  finance_manager: 'Finance manager', finance_analyst: 'Finance analyst',
 };
 const label = (role) => LABELS[role] || role;
 
@@ -21,6 +22,10 @@ export default function AccessTab({ notify, confirm }) {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState({});
   const [invites, setInvites] = useState([]);
+  const [depts, setDepts] = useState({ departments: [], role_defaults: {} });
+  const [deptDraft, setDeptDraft] = useState({});
+  useEffect(() => { adminGet('/rbac/departments').then(setDepts).catch(() => {}); }, []);
+  const deptLabel = (key) => depts.departments.find(d => d.key === key)?.label || key;
   const loadInvites = useCallback(() => adminGet('/rbac/invitations').then(setInvites).catch(() => {}), []);
   useEffect(() => { loadInvites(); }, [loadInvites]);
   const pendingFor = (id) => invites.find(i => i.user_id === id);
@@ -34,6 +39,14 @@ export default function AccessTab({ notify, confirm }) {
     search('');
   }, [search]);
 
+  const moveDepartment = async (person, department) => {
+    try {
+      await axios.put(`${API}/rbac/users/${person.id}/department`, { department: department || null }, { headers: headers() });
+      notify(`${person.full_name || person.email} is now in ${deptLabel(department || depts.role_defaults[person.role])}.`);
+      search(q);
+    } catch (err) { setError(message(err, 'The department could not be changed.')); }
+  };
+
   const assign = (person) => {
     const role = draft[person.id] ?? person.role ?? '';
     confirm({
@@ -44,7 +57,7 @@ export default function AccessTab({ notify, confirm }) {
       tone: role ? undefined : 'red',
       errorText: (err) => message(err, 'The role could not be changed.'),
       onConfirm: async () => {
-        await axios.put(`${API}/rbac/users/${person.id}/role`, { role: role || null }, { headers: headers() });
+        await axios.put(`${API}/rbac/users/${person.id}/role`, { role: role || null, department: role ? (deptDraft[person.id] || null) : null }, { headers: headers() });
         notify(role ? `Invitation sent to ${person.email}. The ${label(role)} role starts when they accept.`
           : `${person.email} no longer has a staff role. We emailed them.`);
         setDraft(d => ({ ...d, [person.id]: undefined })); search(q); loadInvites();
@@ -83,6 +96,7 @@ export default function AccessTab({ notify, confirm }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-slate-900">{p.full_name || p.email.split('@')[0]}</span>
                       {p.role && <Chip tone="violet">{label(p.role)}</Chip>}
+                      {p.role && p.department && <Chip tone="slate">{deptLabel(p.department)}</Chip>}
                       {pendingFor(p.id) && <Chip tone="amber"><Clock size={11} />Invited: {label(pendingFor(p.id).role)}</Chip>}
                       {p.is_employer && <Chip tone="blue">Employer</Chip>}
                     </div>
@@ -101,6 +115,19 @@ export default function AccessTab({ notify, confirm }) {
                       <option value="">No staff role</option>
                       {roles.map(r => <option key={r} value={r}>{label(r)}</option>)}
                     </select>
+                    {value && (changed
+                      ? <select aria-label={`Department for ${p.email}`} value={deptDraft[p.id] || ''}
+                          onChange={e => setDeptDraft(d => ({ ...d, [p.id]: e.target.value }))}
+                          className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                          <option value="">{`Department: ${deptLabel(depts.role_defaults[value]) || 'usual'}`}</option>
+                          {depts.departments.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+                        </select>
+                      : <select aria-label={`Department for ${p.email}`} value={p.department_chosen || ''}
+                          onChange={e => moveDepartment(p, e.target.value)}
+                          className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                          <option value="">{`${deptLabel(depts.role_defaults[p.role]) || 'Usual'} (role default)`}</option>
+                          {depts.departments.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+                        </select>)}
                     <Button variant="primary" size="sm" disabled={!changed} onClick={() => assign(p)}>{value ? 'Invite' : 'Save'}</Button>
                   </div>
                 </li>);
@@ -114,6 +141,7 @@ export default function AccessTab({ notify, confirm }) {
                 <li key={i.id} className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-slate-900">{i.full_name || i.email}</span>
                   <Chip tone="violet">{label(i.role)}</Chip>
+                  {i.department && <Chip tone="slate">{deptLabel(i.department)}</Chip>}
                   <span className={`text-xs ${i.status === 'expired' ? 'text-rose-700' : 'text-slate-500'}`}>
                     {i.status === 'expired' ? 'Expired unanswered' : `Expires ${new Date(i.expires_at).toLocaleDateString()}`}</span>
                   <span className="ml-auto flex gap-1">
@@ -131,7 +159,7 @@ export default function AccessTab({ notify, confirm }) {
             .filter(r => matrix.roles[r]).map(r => (
               <li key={r}><div className="font-medium text-slate-900">{label(r)}</div><div className="text-xs text-slate-500">{matrix.roles[r].description}</div></li>))}
         </ul>
-        <p className="text-xs text-slate-500 flex gap-1.5"><ShieldCheck size={14} className="shrink-0" />A role starts only when the person accepts the emailed invitation. Staff must also turn on two-step verification before the console opens for them.</p>
+        <p className="text-xs text-slate-500 flex gap-1.5"><ShieldCheck size={14} className="shrink-0" />A role starts only when the person accepts the emailed invitation. Staff must also turn on two-step verification before the console opens for them. The department only groups people in My team; it never changes what they can open.</p>
       </aside>
     </div>
   );

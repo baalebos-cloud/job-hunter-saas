@@ -93,6 +93,7 @@ class UserResponse(BaseModel):
     is_hr: Optional[bool] = False
     role: Optional[str] = None
     permissions: list[str] = []
+    department: Optional[str] = None
     mfa_enabled: bool = False
     photo_url: Optional[str] = None
 

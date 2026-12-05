@@ -33,13 +33,14 @@ def cancel_pending(db, user_id: int) -> int:
     return len(rows)
 
 
-def create(db, user, role: str, actor) -> tuple[object, str]:
+def create(db, user, role: str, actor, department: str | None = None) -> tuple[object, str]:
     """Replace any pending invitation for this person with a new one. Returns (invitation, raw token)."""
     from backend.app.models.security import StaffInvitation
     from backend.app.services.auth_service import new_opaque_token
     cancel_pending(db, user.id)
     raw, digest = new_opaque_token()
-    invite = StaffInvitation(user_id=user.id, role=role, token_hash=digest, invited_by=getattr(actor, 'id', None),
+    invite = StaffInvitation(user_id=user.id, role=role, department=department, token_hash=digest,
+                             invited_by=getattr(actor, 'id', None),
                              expires_at=datetime.utcnow() + timedelta(days=INVITE_DAYS))
     db.add(invite)
     db.flush()

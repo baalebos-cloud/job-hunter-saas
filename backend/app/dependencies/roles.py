@@ -33,11 +33,13 @@ PERMISSIONS = {
     'content:read': 'Job insights and ready-to-copy social posts built from live jobs',
     'support:manage': 'Read and answer Help & support requests and Slack requests (contains personal data)',
     'legal:manage': 'Edit and publish the legal documents: Terms, Privacy, Cookie, Refund and Acceptable Use',
+    'finance:read': 'Finance: revenue estimate, subscriptions by plan and payment problems (totals only)',
+    'finance:customers': 'Finance: the accounts behind failed or cancelled payments (contains personal data)',
 }
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
-                       'support:manage', 'users:manage_roles', 'legal:manage')
+                       'support:manage', 'users:manage_roles', 'legal:manage', 'finance:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
@@ -55,6 +57,9 @@ DEFAULT_MATRIX = {
                              ['analytics:read', 'campaigns:read', 'content:read']),
     'legal_counsel': ('Legal: policies, data-protection requests and the audit trail',
                       ['legal:manage', 'privacy:manage', 'audit:read', 'users:read']),
+    'finance_manager': ('Finance: revenue, subscriptions and the accounts behind payment problems',
+                        ['finance:read', 'finance:customers', 'reports:read']),
+    'finance_analyst': ('Finance: revenue and subscription totals (no personal data)', ['finance:read']),
 }
 ROLES = tuple(DEFAULT_MATRIX)
 # super_admin must always be able to administer roles (no lock-out).

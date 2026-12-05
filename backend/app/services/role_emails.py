@@ -38,6 +38,19 @@ ROLE_GUIDE = {
                 'Data-protection requests: export or erase a person\'s data', 'Read the audit trail',
                 'Look up user accounts (read only)'],
     },
+    'finance_manager': {
+        'label': 'Finance manager', 'where': '/admin', 'place': 'Team console',
+        'summary': 'You look after Baalebos revenue: subscriptions, payments and monthly figures.',
+        'can': ['Finance: paid subscriptions by plan and the monthly revenue estimate',
+                'Failed and cancelled payments, with the account behind each (this contains customer contact details)',
+                'Monthly figures as CSV', 'My team: who else is in your department'],
+    },
+    'finance_analyst': {
+        'label': 'Finance analyst', 'where': '/admin', 'place': 'Team console',
+        'summary': 'You report on Baalebos revenue and subscriptions. No customer personal data is shown in your role.',
+        'can': ['Finance: paid subscriptions by plan, revenue estimate and payment totals', 'Monthly figures as CSV',
+                'My team: who else is in your department'],
+    },
     'security_auditor': {
         'label': 'Security auditor', 'where': '/governance', 'place': 'Security & governance',
         'summary': 'Read-only review of security and the audit trail.',

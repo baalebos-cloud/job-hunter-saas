@@ -15,6 +15,12 @@ router = APIRouter(tags=["RBAC"])
 
 class RoleAssignment(BaseModel):
     role: Optional[str] = Field(default=None, description="Governance role, or null to remove it")
+    department: Optional[str] = Field(default=None, max_length=30,
+                                      description="Department for the new role; the role's usual one if omitted")
+
+
+class DepartmentChange(BaseModel):
+    department: Optional[str] = Field(default=None, max_length=30, description="Department, or null for the role's usual one")
 
 
 class RolePermissions(BaseModel):
@@ -37,8 +43,8 @@ def get_matrix(db: Session = Depends(get_db), _=Depends(require_permission('user
 @router.get("/users")
 def list_role_holders(db: Session = Depends(get_db), _=Depends(require_permission('users:read')),
                       q: str = '', limit: int = 50):
-    query = db.query(User.id, User.email, User.full_name, User.role, User.is_verified, User.career_track,
-                     User.totp_enabled_at, User.created_at, User.last_login_at, User.is_hr)
+    from backend.app.services.departments import department_of
+    query = db.query(User)
     if q:
         query = query.filter(User.email.ilike(f'%{q.strip()}%'))
     else:
@@ -48,8 +54,33 @@ def list_role_holders(db: Session = Depends(get_db), _=Depends(require_permissio
     return [{"id": r.id, "email": r.email, "full_name": r.full_name, "role": r.role, "is_verified": r.is_verified,
              "career_track": r.career_track, "two_step": bool(r.totp_enabled_at), "is_employer": bool(r.is_hr),
              "joined": r.created_at.isoformat() + 'Z' if r.created_at else None,
-             "last_login": r.last_login_at.isoformat() + 'Z' if r.last_login_at else None}
+             "last_login": r.last_login_at.isoformat() + 'Z' if r.last_login_at else None,
+             "department": department_of(r), "department_chosen": r.staff_department}
             for r in rows]
+
+
+@router.get("/departments")
+def list_departments(_=Depends(require_permission('users:read'))):
+    from backend.app.services.departments import ROLE_DEPARTMENT, catalogue
+    return {"departments": catalogue(), "role_defaults": ROLE_DEPARTMENT}
+
+
+@router.put("/users/{user_id}/department")
+def set_department(user_id: int, body: DepartmentChange, db: Session = Depends(get_db),
+                   actor=Depends(require_permission('users:manage_roles'))):
+    """Move a staff member to another department. Access does not change: it comes from the role."""
+    from backend.app.services.departments import department_of, valid
+    if body.department is not None and not valid(body.department):
+        raise HTTPException(422, "Unknown department.")
+    user = db.get(User, user_id)
+    if not user or not user.role:
+        raise HTTPException(404, "Staff member not found")
+    previous = department_of(user)
+    user.staff_department = body.department
+    db.commit()
+    _audit(None, 'rbac.department_changed', target_user_id=user.id, previous=previous,
+           department=department_of(user), actor_id=actor.id)
+    return {"id": user.id, "department": department_of(user), "department_chosen": user.staff_department}
 
 
 @router.put("/users/{user_id}/role")
@@ -59,8 +90,11 @@ def assign_role(user_id: int, body: RoleAssignment, request: Request, background
 
     Removing a role takes effect immediately; granting one waits for acceptance."""
     from backend.app.services import security_events, staff_invitations
+    from backend.app.services.departments import valid as valid_department
     if body.role is not None and body.role not in ROLES:
         raise HTTPException(422, f"Unknown role. Choose one of: {', '.join(ROLES)}.")
+    if body.department is not None and not valid_department(body.department):
+        raise HTTPException(422, "Unknown department.")
     user = db.query(User).filter(User.id == user_id).with_for_update().first()
     if not user:
         raise HTTPException(404, "User not found")
@@ -72,7 +106,7 @@ def assign_role(user_id: int, body: RoleAssignment, request: Request, background
             raise HTTPException(409, "At least one verified super_admin must remain.")
     previous = user.role
     if body.role is not None and body.role != previous:
-        invite, raw = staff_invitations.create(db, user, body.role, actor)
+        invite, raw = staff_invitations.create(db, user, body.role, actor, body.department)
         db.commit()
         _audit(None, 'rbac.role_invited', target_user_id=user.id, role=body.role, actor_id=actor.id)
         security_events.record('admin.role_invited', request, user=actor,
@@ -86,7 +120,7 @@ def assign_role(user_id: int, body: RoleAssignment, request: Request, background
         return {"id": user.id, "email": user.email, "role": user.role, "status": "unchanged", "notified": False,
                 "cancelled_invitations": cancelled}
     # Removal: effective immediately, signed out everywhere.
-    user.role, user.is_admin = None, False
+    user.role, user.is_admin, user.staff_department = None, False, None
     from backend.app.services.auth_service import revoke_all_sessions
     revoke_all_sessions(db, user)
     db.commit()
@@ -104,6 +138,7 @@ def _invitation_row(db, invite) -> dict:
     inviter = db.get(User, invite.invited_by) if invite.invited_by else None
     return {"id": invite.id, "user_id": invite.user_id, "email": person.email if person else None,
             "full_name": person.full_name if person else None, "role": invite.role, "status": state(invite),
+            "department": invite.department,
             "invited_by": (inviter.full_name or inviter.email) if inviter else None,
             "created_at": invite.created_at.isoformat() + 'Z', "expires_at": invite.expires_at.isoformat() + 'Z'}
 
