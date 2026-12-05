@@ -37,6 +37,9 @@ class Application(Base):
     decline_email_due_at = Column(DateTime, nullable=True, index=True)
     decline_email_sent_at = Column(DateTime, nullable=True)
     decision_log = Column(JSON, nullable=True)
+    # Where the applicant came from (utm_source or referring site), recorded at apply time.
+    # None for applications sent before this was recorded.
+    source = Column(String(40), nullable=True)
 
     user = relationship("User", back_populates="applications")
     job = relationship("Job", back_populates="applications")

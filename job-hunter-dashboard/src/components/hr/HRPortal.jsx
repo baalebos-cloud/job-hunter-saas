@@ -3,7 +3,7 @@ import axios from 'axios';
 import {
   Briefcase, Users, CalendarCheck, Plus, MapPin, Wallet, Building2, Globe2, Trash2,
   BadgeCheck, CheckCircle2, AlertCircle, X, ExternalLink, Inbox, ClipboardList, UsersRound,
-  Pencil, ListOrdered, Settings2,
+  Pencil, ListOrdered, Settings2, BarChart3,
 } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import ApplicationFormBuilder from './ApplicationFormBuilder';
@@ -15,6 +15,8 @@ import JobDetailsFields from './JobDetailsFields';
 import InterviewPlanDialog from './InterviewPlanDialog';
 import EditJobDialog from './EditJobDialog';
 import CompanyPanel from './CompanyPanel';
+import Reports from './Reports';
+import { OfferSettings } from './Offers';
 import { defaultApplicationForm, formProblems } from '../../lib/applicationForm';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
@@ -207,6 +209,7 @@ export default function HRPortal() {
     { id: 'my-jobs', label: 'Job postings', icon: Briefcase, count: myJobs.length },
     { id: 'applications', label: 'Applicants', icon: Users, count: selectedJob ? applications.length : undefined },
     { id: 'interviews', label: 'My interviews', icon: CalendarCheck },
+    ...(workspace && workspace.role !== 'interviewer' ? [{ id: 'reports', label: 'Reports', icon: BarChart3 }] : []),
     { id: 'team', label: 'Team', icon: UsersRound },
     ...(can('manage_team') && company ? [{ id: 'company', label: 'Company', icon: Settings2 }] : []),
   ];
@@ -320,8 +323,13 @@ export default function HRPortal() {
 
       {/* Post a job */}
       {tab === 'company' && company && (
-        <CompanyPanel company={company} onChange={setCompany} onNotice={setNotice} />
+        <div className="space-y-6">
+          <CompanyPanel company={company} onChange={setCompany} onNotice={setNotice} />
+          <OfferSettings initial={workspace?.offer_approval_required} onNotice={setNotice} />
+        </div>
       )}
+
+      {tab === 'reports' && <Reports jobs={myJobs} />}
 
       {tab === 'team' && (
         <TeamPanel company={workspace?.company?.name || dashboard?.company} onNotice={setNotice} />
@@ -558,7 +566,7 @@ export default function HRPortal() {
           <button onClick={() => setTab('my-jobs')} className="mt-4 text-sm font-medium text-emerald-700 hover:text-emerald-800">Go to job postings →</button>
         </div>
       ) : (
-        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} company={dashboard?.company}
+        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} canOffer={can('make_offers')} company={dashboard?.company}
           onBack={() => setTab('my-jobs')} onReload={() => loadApplications(selectedJob)} onNotice={setNotice}
           viewResume={viewResume} loadingResume={loadingResume} resumeError={resumeError} />
       ))}

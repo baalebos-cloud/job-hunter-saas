@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import List, Optional
 from datetime import datetime, timedelta
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import json
 
 from backend.app.database import get_db, get_read_db
@@ -189,6 +189,9 @@ class ApplicationRequest(BaseModel):
     answers: Optional[dict] = None
     consent: bool = False
     save_to_profile: bool = False
+    # Where the candidate came from: the utm_source tag or referring site the dashboard saw.
+    # "" = no tag or referrer; omitted (older clients) = not recorded.
+    source: Optional[str] = Field(None, max_length=200)
 
 
 def _tailored_items(db, user, job):
@@ -275,12 +278,15 @@ def apply_for_job(job_id: int, payload: ApplicationRequest, background_tasks: Ba
     if not app:
         app = Application(user_id=current_user.id, job_id=job_id)
         db.add(app)
-    if app.status not in ('submitted_internal','reviewed','interview','offer','rejected','submitted_external'):
+    if app.status not in ('submitted_internal','reviewed','interview','offer','hired','rejected','submitted_external'):
         new_internal_submission = internal
         app.status = 'submitted_internal' if internal else 'external_started'
         app.resume_id = selected.id if selected else None
         app.job_snapshot = {"title":job.title,"company":job.company,"description":job.description,"url":job.url}
         app.submission_method = 'baalebos' if internal else 'external_handoff'
+        if payload.source is not None:
+            from backend.app.services.reports import clean_source
+            app.source = clean_source(payload.source)
         app.ats_score = _compute_ats_score(selected,job)
         from backend.app.services.ats_check import summary as readability_summary
         app.readability = readability_summary((selected.analysis_data or {}).get('ats_check')) if selected else None

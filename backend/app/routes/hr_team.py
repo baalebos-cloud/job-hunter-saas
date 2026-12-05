@@ -125,7 +125,8 @@ def workspace(member: Member = Depends(member_for)):
     """Who I am in my company: used by the portal to show only what my role can do."""
     return {'company': {'id': member.company.id, 'name': member.company.name},
             'role': member.role, 'role_label': ROLE_LABELS.get(member.role, member.role),
-            'permissions': {p: member.can(p) for p in ('manage_team', 'post_jobs', 'all_jobs', 'move_candidates')}}
+            'permissions': {p: member.can(p) for p in ('manage_team', 'post_jobs', 'all_jobs', 'move_candidates', 'make_offers', 'approve_offers')},
+            'offer_approval_required': bool(member.company.offer_approval_required)}
 
 
 @router.get('/team')

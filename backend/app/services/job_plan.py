@@ -56,7 +56,7 @@ def stage_for_status(plan: list[InterviewStage], status: str | None, current_id:
     """The stage matching an application status from before plans existed (rejected keeps its stage)."""
     if status == 'rejected':
         return current_id or plan[0].id
-    if status == 'offer':
+    if status in ('offer', 'hired'):
         return plan[-1].id
     if status == 'interview':
         middle = [s for s in plan if s.kind == 'interview']
