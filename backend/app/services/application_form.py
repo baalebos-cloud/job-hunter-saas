@@ -62,7 +62,8 @@ def _clean(value, limit: int) -> str:
 
 
 def default_form() -> dict:
-    return {'version': FORM_VERSION, 'standard': dict(DEFAULT_STANDARD), 'authorization_country': '', 'questions': []}
+    return {'version': FORM_VERSION, 'standard': dict(DEFAULT_STANDARD), 'authorization_country': '', 'questions': [],
+            'knockouts': {}, 'auto_decline': False}
 
 
 def normalize_form(raw: dict | None) -> dict:
@@ -116,7 +117,19 @@ def normalize_form(raw: dict | None) -> dict:
         seen_labels.add(label.casefold())
         questions.append({'id': qid, 'label': label, 'type': kind, 'required': bool(q.get('required')),
                           'options': options, 'help': _clean(q.get('help'), 300)})
-    return {'version': FORM_VERSION, 'standard': standard, 'authorization_country': country, 'questions': questions}
+    form = {'version': FORM_VERSION, 'standard': standard, 'authorization_country': country, 'questions': questions}
+    from backend.app.services import screening
+    # Must-have answers: standard fields by id ("std_work_authorization"), the employer's own
+    # questions either by id or on the question itself (new questions have no id yet).
+    rules = dict(raw.get('knockouts') or {}) if isinstance(raw.get('knockouts') or {}, dict) else None
+    if rules is None:
+        raise ValueError('Must-have answers are not valid.')
+    for raw_q, q in zip(questions_in, questions):
+        if isinstance(raw_q, dict) and raw_q.get('knockout'):
+            rules[q['id']] = raw_q['knockout']
+    form['knockouts'] = screening.normalize_rules(form, rules)
+    form['auto_decline'] = bool(raw.get('auto_decline')) and bool(form['knockouts'])
+    return form
 
 
 def form_of(job) -> dict:

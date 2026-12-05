@@ -53,6 +53,7 @@ def list_applied_jobs(
 ):
     from sqlalchemy.orm import joinedload
     from backend.app.models.job import Job
+    from backend.app.services.screening import candidate_status
     applications = db.query(Application).options(
         joinedload(Application.job)
     ).filter(
@@ -63,7 +64,7 @@ def list_applied_jobs(
         {
             "id": app.id,
             "job_id": app.job_id,
-            "status": app.status,
+            "status": candidate_status(app),
             "ats_score": app.ats_score,
             "created_at": app.created_at,
             "submission_method": app.submission_method,

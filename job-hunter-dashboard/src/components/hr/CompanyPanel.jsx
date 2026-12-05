@@ -1,10 +1,11 @@
 /* eslint-disable react/prop-types -- the project does not use the prop-types package */
-// Company tab (Admins): departments, offices and the default interview plan for new jobs.
+// Company tab (Admins): departments, offices, the default interview plan for new jobs and rejection emails.
 import { useState } from 'react';
 import axios from 'axios';
 import { Plus, X } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import { StageList } from './InterviewPlanDialog';
+import RejectionTemplates from './RejectionTemplates';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -72,6 +73,7 @@ export default function CompanyPanel({ company, onChange, onNotice }) {
             className="mt-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium px-4 py-2 disabled:opacity-60">Save default plan</button>
         </section>
       </div>
+      <RejectionTemplates onNotice={onNotice} />
     </div>
   );
 }
