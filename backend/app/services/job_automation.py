@@ -351,7 +351,16 @@ def run_tick(db, now=None):
     except Exception:  # noqa: BLE001 - one failing email batch must not stop the tick
         db.rollback()
         declines = 0
-    return {"queued_job_digests": queued, **result, "decline_emails_sent": declines}
+    from backend.app.services import offers
+    try:
+        expired = offers.expire_due(db, now)
+        db.commit()
+        for offer_id in expired:
+            offers.notify(db, offer_id, 'expired')
+    except Exception:  # noqa: BLE001 - offer expiry must not stop the tick
+        db.rollback()
+        expired = []
+    return {"queued_job_digests": queued, **result, "decline_emails_sent": declines, "offers_expired": len(expired)}
 
 
 def _job_alert_status(db):

@@ -232,6 +232,7 @@ def job_applications(
         mine = iv.application_ids_for_interviewer(db, member.user.id, job.id)
         apps = [a for a in apps if a.id in mine]
     interview_info = _interview_info(db, member, [a.id for a in apps], stage_names)
+    offer_info = {} if iv.only_own_interviews(member) else _offer_info(db, [a.id for a in apps])
     now = datetime.utcnow()
 
     return [
@@ -256,9 +257,24 @@ def job_applications(
             **application_view(a, now),
             # Next interview and scorecard summary (hidden until this person submitted their own).
             **interview_info.get(a.id, {'next_interview': None, 'scorecards': None}),
+            # The latest offer's version and status (interviewers do not see offers).
+            "offer": offer_info.get(a.id),
         }
         for a in apps
     ]
+
+
+def _offer_info(db: Session, app_ids: list[int]) -> dict:
+    from backend.app.models.offer import Offer
+    from backend.app.services import offers as of
+    out = {}
+    for offer in (db.query(Offer).filter(Offer.application_id.in_(app_ids or [-1]))
+                  .order_by(Offer.version.desc(), Offer.id.desc())):
+        if offer.application_id not in out:
+            status = of.status_of(offer)
+            out[offer.application_id] = {'id': offer.id, 'version': offer.version, 'status': status,
+                                         'label': of.STATUS_LABELS.get(status, status)}
+    return out
 
 
 def _interview_info(db: Session, member: Member, app_ids: list[int], stage_names: dict) -> dict:

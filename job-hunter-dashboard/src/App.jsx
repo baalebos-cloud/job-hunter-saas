@@ -38,7 +38,7 @@ import LegalPage from './components/site/LegalPage'
 import LandingPage from './components/site/LandingPage'
 // Studio (and pdf-lib) load only when the Studio is opened.
 const StudioPage = lazy(() => import('./studio/ui/StudioPage'))
-import { captureFirstTouch } from './lib/attribution'
+import { captureFirstTouch, captureVisitSource } from './lib/attribution'
 import TeamSettings from './components/team/TeamSettings'
 import ApiKeys from './components/developers/ApiKeys'
 import ApiDocs from './components/developers/ApiDocs'
@@ -400,6 +400,7 @@ function App() {
     const ref = params.get('ref')
     if (ref) localStorage.setItem('ref_code', ref)
     captureFirstTouch()
+    captureVisitSource()
     if (params.get('upgraded') === 'true') {
       alert('Welcome to Pro! Your account has been upgraded.')
       window.history.replaceState({}, '', '/')

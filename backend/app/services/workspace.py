@@ -20,8 +20,8 @@ from backend.app.services.account_integrity import canonical_email
 
 # What each company role may do across the workspace.
 PERMISSIONS = {
-    'admin':          {'manage_team', 'post_jobs', 'all_jobs', 'move_candidates'},
-    'recruiter':      {'post_jobs', 'all_jobs', 'move_candidates'},
+    'admin':          {'manage_team', 'post_jobs', 'all_jobs', 'move_candidates', 'make_offers', 'approve_offers'},
+    'recruiter':      {'post_jobs', 'all_jobs', 'move_candidates', 'make_offers'},
     'hiring_manager': {'move_candidates'},
     'interviewer':    set(),
 }
@@ -76,6 +76,8 @@ def require_permission(permission: str):
 def _denied(permission: str) -> str:
     return {'manage_team': 'Only company admins can manage the team.',
             'post_jobs': 'Only admins and recruiters can post or edit jobs.',
+            'make_offers': 'Only admins and recruiters can make offers.',
+            'approve_offers': 'Only company admins can approve offers.',
             'move_candidates': 'Your role cannot change a candidate’s status.'}.get(permission, 'Not allowed.')
 
 

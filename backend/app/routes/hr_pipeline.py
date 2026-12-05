@@ -81,6 +81,8 @@ def _stage(db: Session, member: Member, job_id: int, stage_id: int) -> Interview
 def _move(app: Application, stage: InterviewStage, by: int) -> bool:
     """Place the application in ``stage``. Returns True if it moved into an interview or offer status."""
     status = STATUS_FOR_KIND.get(stage.kind)
+    if status == 'offer' and app.status == 'hired':
+        status = 'hired'        # an accepted offer keeps the candidate Hired in the offer stage
     if status is None:      # back to the review stage
         status = app.status if app.status in ('pending', 'reviewed', 'submitted_internal') else 'reviewed'
     entered = status in ('interview', 'offer') and app.status != status

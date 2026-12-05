@@ -28,3 +28,25 @@ export function firstTouch() {
 export function clearFirstTouch() {
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
+
+// Where this visit came from (utm_source, else the referring site), for this browser tab
+// only. Sent with a job application so employers can see which channels bring applicants.
+const VISIT_KEY = 'visit_source';
+
+export function captureVisitSource() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    let source = params.get('utm_source') || '';
+    if (!source && document.referrer) {
+      try {
+        const ref = new URL(document.referrer);
+        if (ref.hostname !== window.location.hostname) source = ref.hostname;
+      } catch { /* no usable referrer */ }
+    }
+    if (source) sessionStorage.setItem(VISIT_KEY, source.slice(0, 120));
+  } catch { /* storage blocked: the source is optional */ }
+}
+
+export function visitSource() {
+  try { return sessionStorage.getItem(VISIT_KEY) || ''; } catch { return ''; }
+}

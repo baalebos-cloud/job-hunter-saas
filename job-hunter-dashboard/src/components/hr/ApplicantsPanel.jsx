@@ -6,12 +6,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import {
-  CalendarPlus, Check, ChevronDown, ChevronLeft, Columns3, Eye, FileText, List, ShieldAlert, ShieldCheck, Undo2, X, XCircle,
+  CalendarPlus, Check, Gift, ChevronDown, ChevronLeft, Columns3, Eye, FileText, List, ShieldAlert, ShieldCheck, Undo2, X, XCircle,
 } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import { ReadabilityBadge } from '../common/AtsReadability';
 import ScheduleDialog from './ScheduleDialog';
 import { InterviewsPanel, NextInterview, ScorecardChip } from './Interviews';
+import { OfferChip, OfferDialog, OffersPanel } from './Offers';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -141,7 +142,7 @@ function DeclineDialog({ apps, job, company, templates, onCancel, onConfirm, bus
   );
 }
 
-export default function ApplicantsPanel({ job, applications, canMove, company, onBack, onReload, onNotice, viewResume, loadingResume, resumeError }) {
+export default function ApplicantsPanel({ job, applications, canMove, canOffer, company, onBack, onReload, onNotice, viewResume, loadingResume, resumeError }) {
   const [view, setView] = useState('list');
   const [plan, setPlan] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -154,6 +155,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(null);
   const [scheduling, setScheduling] = useState(null);   // { app, existing? }
+  const [offering, setOffering] = useState(null);       // app
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -173,6 +175,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
       if (show === 'meets' && !(a.screening?.checked && a.screening.passed)) return false;
       if (show === 'missed' && !(a.screening?.checked && !a.screening.passed)) return false;
       if (show === 'declined' && a.status !== 'rejected') return false;
+      if (show === 'hired' && a.status !== 'hired') return false;
       if (answerFilter) {
         const [label, value] = answerFilter.split('||');
         if (!(a.answers || []).some(x => x.label === label && x.value === value)) return false;
@@ -271,6 +274,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
               <option value="active">In progress</option>
               {hasScreening && <option value="meets">Meets must-haves</option>}
               {hasScreening && <option value="missed">Missed a must-have</option>}
+              <option value="hired">Hired</option>
               <option value="declined">Declined</option>
             </select></label>
           {yesNoLabels.length > 0 && (
@@ -334,7 +338,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                       className={`rounded-xl border border-slate-200 bg-white p-3 shadow-sm ${canMove ? 'cursor-grab active:cursor-grabbing' : ''}`}>
                       <p className="text-sm font-medium text-slate-900 truncate">{app.applicant_name}</p>
                       <p className="text-xs text-slate-500">Job match {app.ats_score == null ? 'not assessed' : `${app.ats_score}%`}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1"><ScreeningChip screening={app.screening} /><ScorecardChip summary={app.scorecards} /></div>
+                      <div className="mt-1.5 flex flex-wrap gap-1"><ScreeningChip screening={app.screening} /><ScorecardChip summary={app.scorecards} /><OfferChip offer={app.offer} /></div>
                       <NextInterview item={app.next_interview} />
                       {app.status === 'rejected' && app.decline_email_due_at && (
                         <p className="mt-1.5 text-xs text-rose-700">Email sends {hoursLeft(app.decline_email_due_at)}</p>)}
@@ -358,7 +362,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
             const isOpen = open === app.application_id;
             return (
               <div key={app.application_id} className="p-5">
-                <div className="grid md:grid-cols-[minmax(0,1fr)_11rem_auto] gap-4 items-center">
+                <div className="grid md:grid-cols-[minmax(0,1fr)_11rem] 2xl:grid-cols-[minmax(0,1fr)_11rem_auto] gap-4 items-center">
                   <div className="flex items-center gap-3 min-w-0">
                     {canMove && <input type="checkbox" className="accent-emerald-600 shrink-0" checked={selected.has(app.application_id)}
                       onChange={() => toggle(app.application_id)} aria-label={`Select ${app.applicant_name}`} />}
@@ -366,10 +370,12 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-medium text-slate-900">{app.applicant_name}</p>
+                        {app.status === 'hired' && <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">Hired</span>}
                         {app.stage && app.status !== 'rejected' && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{app.stage}</span>}
                         <ScreeningChip screening={app.screening} />
                         <ReadabilityBadge report={app.readability} prefix="ATS readable" />
                         <ScorecardChip summary={app.scorecards} />
+                        <OfferChip offer={app.offer} />
                       </div>
                       <p className="text-sm text-slate-500 truncate">{app.applicant_email}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
@@ -385,7 +391,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                       {score != null && <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 md:justify-end flex-wrap">
+                  <div className="flex items-center gap-2 md:col-span-2 2xl:col-span-1 md:justify-end flex-wrap">
                     {app.resume_available ? (
                       <button onClick={() => viewResume(app)} disabled={loadingResume !== null}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
@@ -393,16 +399,20 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                         {loadingResume === app.application_id ? 'Loading…' : 'Resume'}
                       </button>
                     ) : <span className="text-xs text-slate-400">Applied externally</span>}
-                    {canMove && app.status !== 'rejected' && hasInterviewStage && (
+                    {canMove && !['rejected', 'hired'].includes(app.status) && hasInterviewStage && (
                       <button type="button" onClick={() => setScheduling({ app })}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                         <CalendarPlus size={15} />Interview</button>)}
+                    {canOffer && !['rejected', 'hired'].includes(app.status) && !['draft', 'awaiting_approval', 'sent'].includes(app.offer?.status) && (
+                      <button type="button" onClick={() => setOffering(app)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                        <Gift size={15} />Offer</button>)}
                     {canMove && <StageSelect app={app} />}
                   </div>
                 </div>
                 <NextInterview item={app.next_interview} />
                 <DeclineNote app={app} canMove={canMove} onUndo={undo} busy={busy} />
-                {(app.details || app.answers?.length > 0 || app.requirements?.length > 0 || app.interview_count > 0 || app.scorecards) && (<>
+                {(app.details || app.answers?.length > 0 || app.requirements?.length > 0 || app.interview_count > 0 || app.scorecards || app.offer) && (<>
                   <button type="button" onClick={() => setOpen(o => (o === app.application_id ? null : app.application_id))} aria-expanded={isOpen}
                     className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800">
                     <ChevronDown size={15} className={isOpen ? 'rotate-180' : ''} />
@@ -412,6 +422,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                     {(app.interview_count > 0 || app.scorecards) && (
                       <InterviewsPanel applicationId={app.application_id} canMove={canMove} onNotice={onNotice} reloadKey={reloadKey}
                         onChange={onReload} onReschedule={item => setScheduling({ app, existing: item })} />)}
+                    {app.offer && <OffersPanel app={app} job={job} onNotice={onNotice} onChange={onReload} reloadKey={reloadKey} />}
                     <Requirements items={app.requirements} />{(app.details || app.answers?.length > 0) && <AnswersPanel app={app} />}</>}
                 </>)}
               </div>
@@ -423,6 +434,10 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
       {scheduling && (
         <ScheduleDialog app={scheduling.app} existing={scheduling.existing} job={job} stages={plan}
           onClose={() => setScheduling(null)} onDone={afterSchedule} />)}
+
+      {offering && (
+        <OfferDialog app={offering} job={job} onClose={() => setOffering(null)}
+          onDone={(_o, msg) => { const id = offering.application_id; setOffering(null); onNotice?.(msg); onReload?.(); setOpen(id); setReloadKey(k => k + 1); }} />)}
 
       {declining && (declining.apps.length === 0 ? null : (
         <DeclineDialog apps={declining.apps} job={job} company={company} templates={templates} busy={busy} error={declining.error}

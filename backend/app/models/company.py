@@ -13,7 +13,7 @@ expire after ``INVITE_DAYS``.
 """
 from datetime import datetime
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
 
 from backend.app.database import Base
 
@@ -45,6 +45,8 @@ class Company(Base):
     default_stages = Column(JSON, nullable=True)
     # Rejection email templates [{id, name, subject, body}]; None = the built-in standard one.
     rejection_templates = Column(JSON, nullable=True)
+    # When True, an offer drafted by a Recruiter needs an Admin's approval before it is sent.
+    offer_approval_required = Column(Boolean, nullable=False, default=False, server_default='false')
 
 
 class CompanyMember(Base):

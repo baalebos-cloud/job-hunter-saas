@@ -5,6 +5,7 @@ import axios from 'axios';
 import { ArrowLeft, Building2, CheckCircle2, ExternalLink, FileText, Loader2, MapPin, Send, Sparkles } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import { COUNTRIES } from '../../lib/signupOptions';
+import { visitSource } from '../../lib/attribution';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const auth = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -135,7 +136,7 @@ export default function ApplyPage() {
     setSending(true); setSendError('');
     const clean = Object.fromEntries(Object.entries(answers).filter(([id, v]) => fields.some(f => f.id === id) && !empty(v)));
     try {
-      await axios.post(`${API}/jobs/${jobId}/apply`, { resume_id: resume, details, answers: clean, consent, save_to_profile: saveProfile }, { headers: auth() });
+      await axios.post(`${API}/jobs/${jobId}/apply`, { resume_id: resume, details, answers: clean, consent, save_to_profile: saveProfile, source: visitSource() }, { headers: auth() });
       setStep('done'); window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       const fieldErrors = err?.response?.data?.detail?.fields;

@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -60,6 +61,7 @@ def list_applied_jobs(
         Application.user_id == current_user.id
     ).order_by(Application.id.desc()).all()
     interviews = _candidate_interviews(db, [a.id for a in applications])
+    offers = _candidate_offers(db, [a.id for a in applications])
 
     return [
         {
@@ -68,6 +70,8 @@ def list_applied_jobs(
             "status": candidate_status(app),
             # Interviews the employer booked (upcoming, or cancelled ones still ahead).
             "interviews": interviews.get(app.id, []),
+            # The latest offer the employer sent (drafts and approvals stay internal).
+            "offer": offers.get(app.id),
             "ats_score": app.ats_score,
             "created_at": app.created_at,
             "submission_method": app.submission_method,
@@ -109,6 +113,72 @@ def _candidate_interviews(db: Session, app_ids: list[int]) -> dict[int, list[dic
             'duration_minutes': r.duration_minutes, 'location_kind': r.location_kind,
             'location': r.location, 'message': r.message, 'status': r.status, 'with': names})
     return out
+
+
+def _candidate_offers(db: Session, app_ids: list[int]) -> dict[int, dict]:
+    from backend.app.models.offer import Offer
+    from backend.app.services import offers as of
+    if not app_ids:
+        return {}
+    out: dict[int, dict] = {}
+    rows = (db.query(Offer).filter(Offer.application_id.in_(app_ids), Offer.status.in_(of.VISIBLE_TO_CANDIDATE))
+            .order_by(Offer.version.desc(), Offer.id.desc()).all())
+    for offer in rows:
+        out.setdefault(offer.application_id, of.candidate_view(offer))
+    return out
+
+
+class OfferResponse(BaseModel):
+    decision: str = Field(..., pattern="^(accept|decline)$")
+    note: str | None = Field(None, max_length=1000)
+
+
+@router.post("/offers/{offer_id}/respond")
+def respond_to_offer(offer_id: int, body: OfferResponse, background_tasks: BackgroundTasks,
+                     db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """The candidate accepts or declines an offer they were sent. Accepting marks them Hired."""
+    from datetime import datetime
+    from backend.app.models.offer import Offer
+    from backend.app.services import offers as of
+    from backend.app.services import screening
+    from backend.app.utils.sanitize import sanitize_untrusted_text
+    offer = db.get(Offer, offer_id)
+    app = db.get(Application, offer.application_id) if offer else None
+    if not offer or not app or app.user_id != current_user.id or offer.status not in (*of.VISIBLE_TO_CANDIDATE, "revised"):
+        raise HTTPException(404, "Offer not found")
+    if offer.status == "revised":
+        raise HTTPException(400, "This offer was replaced by a newer version. Respond to the latest one.")
+    if of.is_expired(offer):
+        raise HTTPException(400, "This offer has expired. Contact the employer if you are still interested.")
+    if offer.status != "sent":
+        raise HTTPException(400, "This offer can no longer be answered.")
+    now = datetime.utcnow()
+    offer.responded_at = now
+    if body.decision == "accept":
+        offer.status = "accepted"
+        app.status = "hired"
+        # Any newer draft for this candidate is no longer needed.
+        for other in db.query(Offer).filter(Offer.application_id == app.id, Offer.id != offer.id,
+                                            Offer.status.in_(("draft", "awaiting_approval"))):
+            other.status, other.closed_at = "withdrawn", now
+        screening.log(app, "offer_accepted", current_user.id, offer_version=offer.version)
+    else:
+        offer.status = "declined"
+        offer.response_note = sanitize_untrusted_text(body.note or "")[:1000].strip() or None
+        screening.log(app, "offer_declined", current_user.id, offer_version=offer.version)
+    db.commit()
+    background_tasks.add_task(_notify_offer_team, offer.id, offer.status)
+    return {"offer": of.candidate_view(offer), "status": screening.candidate_status(app)}
+
+
+def _notify_offer_team(offer_id: int, kind: str) -> None:
+    from backend.app.database import SessionLocal
+    from backend.app.services import offers as of
+    db = SessionLocal()
+    try:
+        of.notify(db, offer_id, kind)
+    finally:
+        db.close()
 
 
 @router.delete("/applied/{application_id}")
