@@ -138,3 +138,27 @@ def test_summary_lists_issue_labels_only():
     short = ats_check.summary(report)
     assert set(short) == {'score', 'grade', 'label', 'issues'}
     assert 'Simple one-column layout' in short['issues'] and 'Contact details' in short['issues']
+
+
+def _pdf_with_header(*lines) -> bytes:
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=A4)
+    for i, line in enumerate(lines):
+        c.drawString(60, 780 - i * 16, line)
+    c.save()
+    return out.getvalue()
+
+
+def contact_check(*lines):
+    report = ats_check.check(_pdf_with_header('Ada Obi', *lines, 'Experience', 'Engineer, Contoso 2020 - 2023'), 'cv.pdf')
+    return next(c for c in report['checks'] if c['id'] == 'contact')
+
+
+def test_a_phone_number_is_optional_and_profile_links_count():
+    email_and_links = contact_check('ada@example.org | linkedin.com/in/ada-obi | github.com/adaobi')
+    assert email_and_links['status'] == 'pass'
+    assert email_and_links['detail'].startswith('Email, LinkedIn and GitHub found') and 'phone' not in email_and_links['detail']
+    assert contact_check('ada@example.org')['status'] == 'pass'
+    links_only = contact_check('linkedin.com/in/ada-obi | github.com/adaobi')
+    assert links_only['status'] == 'warn' and 'no email address' in links_only['detail']
+    assert contact_check('Lagos, Nigeria')['status'] == 'fail'

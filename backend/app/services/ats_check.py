@@ -18,7 +18,7 @@ import re
 
 logger = logging.getLogger(__name__)
 
-VERSION = 1
+VERSION = 2
 GOOD, FAIR = 80, 60
 
 # Standard headings in the languages Baalebos reads. Matched against short lines only.
@@ -70,6 +70,30 @@ def found_sections(text: str) -> set[str]:
         for key, words in SECTION_WORDS.items():
             if line in words:
                 found.add(key)
+    return found
+
+
+_LINKS = (('LinkedIn', re.compile(r'(?i)linkedin\.com/(in|pub)/[\w\-%.]+')),
+          ('GitHub', re.compile(r'(?i)github\.com/[\w\-]+')),
+          ('GitLab', re.compile(r'(?i)gitlab\.com/[\w\-]+')),
+          ('website', re.compile(r'(?i)\b(https?://|www\.)[\w\-]+(\.[\w\-]+)+')))
+
+
+def _join(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f'{", ".join(items[:-1])} and {items[-1]}'
+
+
+def _contact_found(head: str) -> list[str]:
+    """Contact routes at the top of the resume. A phone number is optional: many good
+    resumes list only an email and profile links (LinkedIn, GitHub, portfolio)."""
+    found = ['Email'] if _EMAIL.search(head) else []
+    if _phone(head):
+        found.append('phone')
+    named = set()
+    for name, pattern in _LINKS:
+        if pattern.search(head) and not (name == 'website' and named):
+            found.append(name)
+            named.add(name)
     return found
 
 
@@ -174,15 +198,17 @@ def _checks(kind: str, info: dict) -> list[dict]:
         out.append(_check('layout', 'Simple one-column layout', 'pass', 'One column, no tables or text boxes.'))
 
     head = '\n'.join(text.splitlines()[:40])
-    email, phone = bool(_EMAIL.search(head)), _phone(head)
-    if email and phone:
-        out.append(_check('contact', 'Contact details', 'pass', 'Email and phone number are readable text at the top.'))
-    elif email or phone:
-        missing = 'phone number' if email else 'email address'
-        out.append(_check('contact', 'Contact details', 'warn', f'No {missing} found near the top. Add it as plain text.'))
+    found = _contact_found(head)
+    if 'Email' in found:
+        out.append(_check('contact', 'Contact details', 'pass', f'{_join(found)} found as readable text at the top.'))
+    elif found:
+        out.append(_check('contact', 'Contact details', 'warn',
+                          f'{_join(found)} found, but no email address. Add your email as plain text at the top: '
+                          'it is the contact ATS and recruiters rely on.'))
     else:
         out.append(_check('contact', 'Contact details', 'fail',
-                          'No email or phone number found near the top. Add them as plain text, not in an image or icon.'))
+                          'No email address or profile link found near the top. Add your email (and LinkedIn or GitHub '
+                          'if you have them) as plain text, not in an image or icon.'))
 
     if kind == 'docx':
         if info['header_only_contact']:
