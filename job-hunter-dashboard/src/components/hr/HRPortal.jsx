@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
-  Briefcase, Users, CalendarCheck, Plus, MapPin, Wallet, Building2, Globe2, Trash2, Eye,
-  FileText, BadgeCheck, CheckCircle2, AlertCircle, X, ExternalLink, ChevronLeft, Inbox, ClipboardList, ChevronDown, UsersRound,
+  Briefcase, Users, CalendarCheck, Plus, MapPin, Wallet, Building2, Globe2, Trash2,
+  BadgeCheck, CheckCircle2, AlertCircle, X, ExternalLink, Inbox, ClipboardList, UsersRound,
   Pencil, ListOrdered, Settings2,
 } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import ApplicationFormBuilder from './ApplicationFormBuilder';
+import ApplicantsPanel from './ApplicantsPanel';
 import TeamPanel from './TeamPanel';
 import HiringTeamDialog from './HiringTeamDialog';
 import JobDetailsFields from './JobDetailsFields';
@@ -14,7 +15,6 @@ import InterviewPlanDialog from './InterviewPlanDialog';
 import EditJobDialog from './EditJobDialog';
 import CompanyPanel from './CompanyPanel';
 import { defaultApplicationForm, formProblems } from '../../lib/applicationForm';
-import { ReadabilityBadge } from '../common/AtsReadability';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -33,43 +33,11 @@ const CATEGORIES = [
   'Human Resources', 'Legal', 'Content Writer', 'Graphic Designer',
   'Business Analyst', 'Project Manager', 'Scrum Master',
 ];
-// Application stages accepted by PATCH /hr/applications/{id}/status.
-const STAGES = [
-  { id: 'pending', label: 'New', cls: 'bg-slate-100 text-slate-700' },
-  { id: 'reviewed', label: 'Reviewed', cls: 'bg-sky-50 text-sky-700' },
-  { id: 'interview', label: 'Interview', cls: 'bg-violet-50 text-violet-700' },
-  { id: 'offer', label: 'Offer', cls: 'bg-emerald-50 text-emerald-700' },
-  { id: 'rejected', label: 'Not progressing', cls: 'bg-rose-50 text-rose-700' },
-];
-// Statuses an application can have before the employer acts on it.
-const NEW_STATUSES = new Set(['pending', 'submitted_internal', 'submitted_external', 'external_started', 'applied']);
-const stageId = status => (!status || NEW_STATUSES.has(status) ? 'pending' : status);
-const stage = status => STAGES.find(s => s.id === stageId(status)) || { id: status, label: status, cls: 'bg-slate-100 text-slate-700' };
 const workTypeLabel = id => WORK_TYPES.find(w => w.id === id)?.label || id;
 const EMPTY_FORM = { title: '', company: '', location: '', description: '', salary_range: '', work_type: 'remote', category: 'Software Engineer', url: '', application_form: null,
   department_id: null, office_id: null, employment_type: 'Full-time', openings: 1 };
 const JOB_STATUS = { open: ['Open', 'text-emerald-700'], draft: ['Draft', 'text-amber-700'], closed: ['Closed', 'text-slate-500'] };
 const statusOf = job => job.job_status || (job.is_active ? 'open' : 'closed');
-const answerText = (v) => (v == null || v === '' ? 'Not provided' : Array.isArray(v) ? v.join(', ') : v === 'yes' ? 'Yes' : v === 'no' ? 'No' : String(v));
-const isLink = (v) => typeof v === 'string' && v.startsWith('https://');
-
-// What the candidate sent with an application on Baalebos.
-function AnswersPanel({ app }) {
-  const d = app.details || {};
-  const rows = [['Phone', d.phone], ['Country', d.country], ...app.answers.map(a => [a.label, a.value])];
-  return (
-    <dl className="mt-3 grid sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl bg-slate-50 p-4 text-sm">
-      {rows.filter(([, v]) => v !== undefined).map(([label, value], i) => (
-        <div key={i} className="contents">
-          <dt className="text-slate-500">{label}</dt>
-          <dd className={`break-words whitespace-pre-line ${value == null || value === '' ? 'text-slate-400' : 'text-slate-900'}`}>
-            {isLink(value) ? <a href={value} target="_blank" rel="noopener noreferrer nofollow" className="text-emerald-700 hover:underline">{value}</a> : answerText(value)}
-          </dd>
-        </div>))}
-    </dl>
-  );
-}
-
 const inputCls = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10';
 const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5';
 const card = 'bg-white rounded-2xl border border-slate-200';
@@ -98,10 +66,6 @@ function Stat({ icon: Icon, label, value, tone }) {
   );
 }
 
-function initials(name) {
-  return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
-}
-
 export default function HRPortal() {
   const [dashboard, setDashboard] = useState(null);
   const [myJobs, setMyJobs] = useState([]);
@@ -125,8 +89,6 @@ export default function HRPortal() {
   const catRef = useRef(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formEditor, setFormEditor] = useState(null);   // { job, value, saving, error }
-  const [openAnswers, setOpenAnswers] = useState(null);
-  const [answerFilter, setAnswerFilter] = useState('');   // "label||yes" or ''
   const [workspace, setWorkspace] = useState(null);       // { company, role, role_label, permissions }
   const [hiringTeamJob, setHiringTeamJob] = useState(null);
   const [company, setCompany] = useState(null);           // departments, offices, default plan
@@ -162,7 +124,7 @@ export default function HRPortal() {
 
   const loadApplications = async (jobId) => {
     setSelectedJob(jobId);
-    setResumeError(''); setOpenAnswers(null); setAnswerFilter('');
+    setResumeError('');
     const r = await axios.get(`${API}/hr/jobs/${jobId}/applications`, { headers: h() });
     setApplications(r.data);
     setTab('applications');
@@ -213,15 +175,6 @@ export default function HRPortal() {
     }
   };
 
-  const updateStatus = async (appId, status) => {
-    try {
-      await axios.patch(`${API}/hr/applications/${appId}/status?new_status=${status}`, {}, { headers: h() });
-      if (selectedJob) loadApplications(selectedJob);
-    } catch (err) {
-      setNotice({ type: 'error', text: errorText(err, 'The application stage could not be updated.') });
-    }
-  };
-
   const viewResume = async (app) => {
     setLoadingResume(app.application_id);
     setResumeError('');
@@ -236,11 +189,6 @@ export default function HRPortal() {
   };
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  const yesNoLabels = [...new Set(applications.flatMap(a => (a.answers || []).filter(x => x.type === 'yes_no').map(x => x.label)))];
-  const shown = !answerFilter ? applications : applications.filter(a => {
-    const [label, value] = answerFilter.split('||');
-    return (a.answers || []).some(x => x.label === label && x.value === value);
-  });
   const selectedJobInfo = myJobs.find(j => j.id === selectedJob);
 
   if (loading || !workspace) return (
@@ -599,107 +547,17 @@ export default function HRPortal() {
       })()}
 
       {/* Applicants */}
-      {tab === 'applications' && (
-        <div className="space-y-4">
-          {!selectedJob ? (
-            <div className={`${card} border-dashed p-12 text-center`}>
-              <div className="mx-auto w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center"><Inbox size={22} /></div>
-              <p className="font-medium text-slate-900 mt-4">Choose a job to review its applicants</p>
-              <button onClick={() => setTab('my-jobs')} className="mt-4 text-sm font-medium text-emerald-700 hover:text-emerald-800">Go to job postings →</button>
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center gap-3">
-                <button onClick={() => setTab('my-jobs')} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ChevronLeft size={16} />All postings</button>
-                <h3 className="text-lg font-semibold text-slate-900">{selectedJobInfo?.title || 'Applicants'}</h3>
-                <span className="text-sm text-slate-500">{applications.length} applicant{applications.length === 1 ? '' : 's'}</span>
-              </div>
-              <p className="text-sm text-slate-500">The match score is a screening aid based on the resume and the job description, not a verified qualification or a hiring decision.</p>
-              {yesNoLabels.length > 0 && (
-                <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600">Filter by answer
-                  <select value={answerFilter} onChange={e => setAnswerFilter(e.target.value)} aria-label="Filter applicants by answer"
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
-                    <option value="">Everyone ({applications.length})</option>
-                    {yesNoLabels.flatMap(label => ['yes', 'no'].map(v => (
-                      <option key={`${label}||${v}`} value={`${label}||${v}`}>{label} Answered {v === 'yes' ? 'Yes' : 'No'}</option>)))}
-                  </select>
-                  {answerFilter && <span className="text-slate-500">{shown.length} of {applications.length}</span>}
-                </label>)}
-              {resumeError && <p role="alert" className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">{resumeError}</p>}
-              {applications.length === 0 ? (
-                <div className={`${card} border-dashed p-12 text-center`}>
-                  <p className="font-medium text-slate-900">No applicants yet</p>
-                  <p className="text-sm text-slate-500 mt-1">New applications appear here as candidates apply.</p>
-                </div>
-              ) : (
-                <div className={`${card} divide-y divide-slate-100`}>
-                  {shown.length === 0 && <p className="p-5 text-sm text-slate-500">No applicants gave that answer.</p>}
-                  {shown.map(app => {
-                    const score = app.ats_score;
-                    const bar = score >= 80 ? 'bg-emerald-600' : score >= 60 ? 'bg-amber-500' : 'bg-slate-400';
-                    const current = stage(app.status);
-                    return (
-                      <div key={app.application_id} className="p-5">
-                      <div className="grid md:grid-cols-[minmax(0,1fr)_11rem_auto] gap-4 items-center">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 shrink-0 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center text-sm font-semibold">{initials(app.applicant_name)}</div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-medium text-slate-900">{app.applicant_name}</p>
-                              <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${current.cls}`}>{current.label}</span>
-                              {app.stage && app.status !== 'rejected' && <span className="text-xs text-slate-500">Stage: {app.stage}</span>}
-                              <ReadabilityBadge report={app.readability} prefix="ATS readable" />
-                            </div>
-                            <p className="text-sm text-slate-500 truncate">{app.applicant_email}</p>
-                            <p className="text-xs text-slate-400 mt-0.5">
-                              {[app.career_track, app.applicant_country, `Applied ${new Date(app.applied_at).toLocaleDateString()}`].filter(Boolean).join(' · ')}
-                            </p>
-                          </div>
-                        </div>
-                        <div>
-                          <div className="flex justify-between text-xs text-slate-500 mb-1">
-                            <span>Job match</span><span className="font-medium text-slate-700">{score == null ? 'Not assessed' : `${score}%`}</span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                            {score != null && <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 md:justify-end flex-wrap">
-                          {app.resume_available ? (
-                            <button onClick={() => viewResume(app)} disabled={loadingResume !== null}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-                              {loadingResume === app.application_id ? <FileText size={15} /> : <Eye size={15} />}
-                              {loadingResume === app.application_id ? 'Loading…' : 'Resume'}
-                            </button>
-                          ) : <span className="text-xs text-slate-400">Applied externally</span>}
-                          {can('move_candidates') ? (<>
-                            <label className="sr-only" htmlFor={`stage-${app.application_id}`}>Stage for {app.applicant_name}</label>
-                            <select id={`stage-${app.application_id}`} value={stageId(app.status)}
-                              onChange={e => updateStatus(app.application_id, e.target.value)}
-                              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-emerald-600">
-                              {STAGES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-                            </select>
-                          </>) : null}
-                        </div>
-                      </div>
-                      {(app.details || app.answers?.length > 0) && (<>
-                        <button type="button" onClick={() => setOpenAnswers(o => (o === app.application_id ? null : app.application_id))}
-                          aria-expanded={openAnswers === app.application_id}
-                          className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800">
-                          <ChevronDown size={15} className={openAnswers === app.application_id ? 'rotate-180' : ''} />
-                          {openAnswers === app.application_id ? 'Hide application' : `View application (${app.answers?.length || 0} answer${app.answers?.length === 1 ? '' : 's'})`}
-                        </button>
-                        {openAnswers === app.application_id && <AnswersPanel app={app} />}
-                      </>)}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )}
+      {tab === 'applications' && (!selectedJob ? (
+        <div className={`${card} border-dashed p-12 text-center`}>
+          <div className="mx-auto w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center"><Inbox size={22} /></div>
+          <p className="font-medium text-slate-900 mt-4">Choose a job to review its applicants</p>
+          <button onClick={() => setTab('my-jobs')} className="mt-4 text-sm font-medium text-emerald-700 hover:text-emerald-800">Go to job postings →</button>
         </div>
-      )}
+      ) : (
+        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} company={dashboard?.company}
+          onBack={() => setTab('my-jobs')} onReload={() => loadApplications(selectedJob)} onNotice={setNotice}
+          viewResume={viewResume} loadingResume={loadingResume} resumeError={resumeError} />
+      ))}
     </div>
   );
 }

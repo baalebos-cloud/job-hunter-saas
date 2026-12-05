@@ -25,6 +25,18 @@ class Application(Base):
     stage_id = Column(Integer, ForeignKey("interview_stages.id", ondelete="SET NULL"), nullable=True, index=True)
     # ATS readability of the resume sent (score, grade, issue labels), for the employer.
     readability = Column(JSON, nullable=True)
+    # Screening (services/screening.py): must-have answers checked at apply time, and the
+    # job's requirements the resume shows (labels only).
+    screening = Column(JSON, nullable=True)
+    requirements = Column(JSON, nullable=True)
+    # Declines: who/why, and the email to the candidate (sent at once, or after the 24-hour
+    # undo window for automatic must-have declines).
+    declined_at = Column(DateTime, nullable=True)
+    decline_reason = Column(String(20), nullable=True)          # knockout | manual
+    decline_email = Column(JSON, nullable=True)
+    decline_email_due_at = Column(DateTime, nullable=True, index=True)
+    decline_email_sent_at = Column(DateTime, nullable=True)
+    decision_log = Column(JSON, nullable=True)
 
     user = relationship("User", back_populates="applications")
     job = relationship("Job", back_populates="applications")

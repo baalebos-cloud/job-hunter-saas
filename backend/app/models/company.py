@@ -43,6 +43,8 @@ class Company(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     # Names of the middle stages new jobs start with (first and last are fixed). None = DEFAULT_STAGES.
     default_stages = Column(JSON, nullable=True)
+    # Rejection email templates [{id, name, subject, body}]; None = the built-in standard one.
+    rejection_templates = Column(JSON, nullable=True)
 
 
 class CompanyMember(Base):

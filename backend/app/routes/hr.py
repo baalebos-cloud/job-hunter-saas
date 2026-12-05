@@ -226,6 +226,8 @@ def job_applications(
     apps = db.query(Application).filter(
         Application.job_id == job_id
     ).order_by(Application.created_at.desc()).all()
+    from backend.app.routes.hr_pipeline import application_view
+    now = datetime.utcnow()
 
     return [
         {
@@ -245,6 +247,8 @@ def job_applications(
             # What the candidate sent on Baalebos (None for older or external applications).
             "details": a.applicant_details,
             "answers": a.answers or [],
+            # Must-have answers, requirement breakdown and decline details (ATS screening).
+            **application_view(a, now),
         }
         for a in apps
     ]
@@ -284,8 +288,14 @@ def update_application_status(
 
     job = _application_job(db, member, app)
     from backend.app.services.job_plan import ensure_plan, stage_for_status
+    from backend.app.services import screening
     plan = ensure_plan(db, job, member.company)
-    app.status = new_status
+    if new_status == "rejected" and app.status != "rejected":
+        screening.decline(app, by=member.user.id, reason="manual", template=None)   # no email from this endpoint
+    elif new_status != "rejected" and app.status == "rejected":
+        screening.reactivate(app, by=member.user.id, status=new_status)
+    else:
+        app.status = new_status
     app.stage_id = stage_for_status(plan, new_status, app.stage_id)
     db.commit()
 

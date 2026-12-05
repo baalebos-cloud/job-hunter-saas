@@ -39,4 +39,7 @@ def submit_application(
 
 @router.get("/", response_model=List[ApplicationResponse])
 def get_user_applications(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
-    return db.query(Application).filter(Application.user_id == current_user.id).all()
+    from backend.app.services.screening import candidate_status
+    rows = db.query(Application).filter(Application.user_id == current_user.id).all()
+    return [ApplicationResponse(id=a.id, user_id=a.user_id, job_id=a.job_id, status=candidate_status(a),
+                                ats_score=a.ats_score, created_at=a.created_at) for a in rows]

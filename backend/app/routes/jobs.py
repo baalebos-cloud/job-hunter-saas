@@ -224,7 +224,12 @@ def application_form(job_id: int, db: Session = Depends(get_db), current_user: U
             'fields': fields_for(form_of(job)) if internal else [],
             'profile': prefill(current_user),
             'resumes': _tailored_items(db, current_user, job),
-            'already_applied': existing.status if existing and existing.status not in ('pending', 'external_started') else None}
+            'already_applied': _seen_status(existing) if existing and existing.status not in ('pending', 'external_started') else None}
+
+
+def _seen_status(app):
+    from backend.app.services.screening import candidate_status
+    return candidate_status(app)
 
 
 @router.post("/{job_id}/apply")
@@ -281,6 +286,7 @@ def apply_for_job(job_id: int, payload: ApplicationRequest, background_tasks: Ba
         app.readability = readability_summary((selected.analysis_data or {}).get('ats_check')) if selected else None
         if internal:
             app.applicant_details, app.answers = details, snapshot
+            _screen(db, app, job, selected)
             if payload.save_to_profile:
                 from backend.app.services.application_form import save_to_profile
                 save_to_profile(current_user, details, snapshot)
@@ -298,8 +304,25 @@ def apply_for_job(job_id: int, payload: ApplicationRequest, background_tasks: Ba
     if new_internal_submission:
         background_tasks.add_task(dispatch_pending, limit=1, only_event_id=f"baalebos-application-{app.id}")
         background_tasks.add_task(_confirm_to_candidate, details, job.title, job.company, snapshot)
-    return {"application_id": app.id, "status": app.status, "job_url":job.url,
+    from backend.app.services.screening import candidate_status
+    return {"application_id": app.id, "status": candidate_status(app), "job_url":job.url,
             "message": "Received by the employer on Baalebos." if internal else "Open the employer form to complete your application. Employer receipt is not yet confirmed."}
+
+
+def _screen(db, app, job, resume):
+    """Must-have answers and the requirement breakdown for the employer. Declines only on the
+    candidate's own answers, only when the employer switched it on, with a 24-hour undo."""
+    from backend.app.models.company import Company
+    from backend.app.services import screening
+    from backend.app.services.application_form import form_of
+    form = form_of(job)
+    app.screening = screening.evaluate(form, app.answers or [])
+    app.requirements = screening.requirement_breakdown(resume.analysis_data if resume else None)
+    screening.log(app, 'applied', app.user_id, must_haves_met=app.screening['passed'])
+    if form.get('auto_decline') and not app.screening['passed']:
+        company = db.get(Company, job.company_id) if job.company_id else None
+        screening.decline(app, by=None, reason='knockout', template=screening.templates_of(company)[0],
+                          delay=screening.UNDO_WINDOW)
 
 
 def _confirm_to_candidate(details, title, company, snapshot):

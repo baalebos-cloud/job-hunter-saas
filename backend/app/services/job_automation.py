@@ -345,7 +345,13 @@ def run_tick(db, now=None):
         queue_admin_reports(db, now)
     db.commit()
     result = dispatch_pending(db=db, now=now)
-    return {"queued_job_digests": queued, **result}
+    from backend.app.services.screening import send_due
+    try:
+        declines = send_due(db, now)
+    except Exception:  # noqa: BLE001 - one failing email batch must not stop the tick
+        db.rollback()
+        declines = 0
+    return {"queued_job_digests": queued, **result, "decline_emails_sent": declines}
 
 
 def _job_alert_status(db):
