@@ -56,6 +56,17 @@ def _studio_export(db, user):
     return {'paper': doc.paper, 'preset': doc.preset, 'updated_at': doc.updated_at.isoformat() + 'Z', 'resume': doc.data}
 
 
+def _ai_interview_export(db, user):
+    """Questions, answers and the quotes picked from them (no internal names)."""
+    from backend.app.models.ai_interview import AiInterview
+    from backend.app.models.application import Application
+    own_apps = db.query(Application.id).filter(Application.user_id == user.id)
+    rows = db.query(AiInterview).filter(AiInterview.application_id.in_(own_apps)).all()
+    return [{'application_id': r.application_id, 'status': r.status, 'questions': r.questions, 'answers': r.answers,
+             'quotes_picked_for_employer': r.summary, 'sent_at': r.sent_at.isoformat(),
+             'completed_at': r.completed_at.isoformat() if r.completed_at else None} for r in rows]
+
+
 def export_user_data(db, user) -> dict:
     """Machine-readable copy of everything held about ``user``."""
     from backend.app.models.application import Application
@@ -93,6 +104,7 @@ def export_user_data(db, user) -> dict:
         'profile_resume': _profile_resume_export(db, user),
         'resume_studio': _studio_export(db, user),
         'applications': [_row(a) for a in db.query(Application).filter(Application.user_id == user.id)],
+        'written_interviews': _ai_interview_export(db, user),
         'outreach_messages': [_row(m) for m in db.query(OutreachMessage).filter(OutreachMessage.user_id == user.id)],
         'subscription': [_row(s) for s in db.query(Subscription).filter(Subscription.user_id == user.id)],
         'referrals': [_row(r) for r in db.query(Referral).filter(or_(Referral.referrer_id == user.id,
@@ -142,6 +154,8 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
             # Other people's records never point at this user's resumes, but be safe.
             db.query(Application).filter(Application.resume_id.in_(resume_ids)).update(
                 {Application.resume_id: None}, synchronize_session=False)
+        from backend.app.models.ai_interview import AiInterview
+        counts['ai_interviews'] = db.query(AiInterview).filter(AiInterview.application_id.in_(own_apps)).delete(synchronize_session=False)
         counts['applications'] = db.query(Application).filter(Application.user_id == user.id).delete(synchronize_session=False)
         counts['resumes'] = db.query(Resume).filter(Resume.owner_id == user.id).delete(synchronize_session=False)
         counts['refresh_tokens'] = db.query(RefreshToken).filter(RefreshToken.user_id == user.id).delete(synchronize_session=False)

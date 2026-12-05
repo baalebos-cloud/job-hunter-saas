@@ -233,6 +233,7 @@ def job_applications(
         apps = [a for a in apps if a.id in mine]
     interview_info = _interview_info(db, member, [a.id for a in apps], stage_names)
     offer_info = {} if iv.only_own_interviews(member) else _offer_info(db, [a.id for a in apps])
+    ai_info = _ai_interview_info(db, [a.id for a in apps])
     now = datetime.utcnow()
 
     return [
@@ -259,9 +260,23 @@ def job_applications(
             **interview_info.get(a.id, {'next_interview': None, 'scorecards': None}),
             # The latest offer's version and status (interviewers do not see offers).
             "offer": offer_info.get(a.id),
+            # The latest written AI interview's status (no score: there is none).
+            "ai_interview": ai_info.get(a.id),
         }
         for a in apps
     ]
+
+
+def _ai_interview_info(db: Session, app_ids: list[int]) -> dict:
+    from backend.app.models.ai_interview import AiInterview
+    from backend.app.services import ai_interviews as ai
+    out = {}
+    for row in (db.query(AiInterview).filter(AiInterview.application_id.in_(app_ids or [-1]))
+                .order_by(AiInterview.sent_at.desc(), AiInterview.id.desc())):
+        if row.application_id not in out:
+            status = ai.status_of(row)
+            out[row.application_id] = {'id': row.id, 'status': status, 'label': ai.STATUS_LABELS.get(status, status)}
+    return out
 
 
 def _offer_info(db: Session, app_ids: list[int]) -> dict:

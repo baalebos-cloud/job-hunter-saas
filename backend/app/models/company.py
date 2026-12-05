@@ -47,6 +47,8 @@ class Company(Base):
     rejection_templates = Column(JSON, nullable=True)
     # When True, an offer drafted by a Recruiter needs an Admin's approval before it is sent.
     offer_approval_required = Column(Boolean, nullable=False, default=False, server_default='false')
+    # Written AI screening interviews (services/ai_interviews.py). Off until a company Admin turns them on.
+    ai_interviews_enabled = Column(Boolean, nullable=False, default=False, server_default='false')
 
 
 class CompanyMember(Base):

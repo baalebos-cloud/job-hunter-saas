@@ -62,6 +62,7 @@ def list_applied_jobs(
     ).order_by(Application.id.desc()).all()
     interviews = _candidate_interviews(db, [a.id for a in applications])
     offers = _candidate_offers(db, [a.id for a in applications])
+    ai_interviews = _candidate_ai_interviews(db, applications)
 
     return [
         {
@@ -72,6 +73,8 @@ def list_applied_jobs(
             "interviews": interviews.get(app.id, []),
             # The latest offer the employer sent (drafts and approvals stay internal).
             "offer": offers.get(app.id),
+            # The latest written AI interview the employer sent, if any.
+            "ai_interview": ai_interviews.get(app.id),
             "ats_score": app.ats_score,
             "created_at": app.created_at,
             "submission_method": app.submission_method,
@@ -128,6 +131,19 @@ def _candidate_offers(db: Session, app_ids: list[int]) -> dict[int, dict]:
     return out
 
 
+def _candidate_ai_interviews(db: Session, applications) -> dict[int, dict]:
+    from backend.app.models.ai_interview import AiInterview
+    from backend.app.services import ai_interviews as ai
+    jobs = {a.id: a.job for a in applications}
+    if not jobs:
+        return {}
+    out: dict[int, dict] = {}
+    for row in (db.query(AiInterview).filter(AiInterview.application_id.in_(list(jobs)))
+                .order_by(AiInterview.sent_at.desc(), AiInterview.id.desc()).all()):
+        out.setdefault(row.application_id, ai.candidate_view(row, jobs.get(row.application_id)))
+    return out
+
+
 class OfferResponse(BaseModel):
     decision: str = Field(..., pattern="^(accept|decline)$")
     note: str | None = Field(None, max_length=1000)
@@ -171,6 +187,126 @@ def respond_to_offer(offer_id: int, body: OfferResponse, background_tasks: Backg
     return {"offer": of.candidate_view(offer), "status": screening.candidate_status(app)}
 
 
+# -----------------------------
+# Written AI interviews (services/ai_interviews.py)
+# -----------------------------
+class AiStart(BaseModel):
+    consent: bool
+
+
+class AiAnswer(BaseModel):
+    answer: str = Field(..., max_length=8000)
+
+
+def _my_ai_interview(db: Session, ai_id: int, user: User, lock: bool = False):
+    from backend.app.models.ai_interview import AiInterview
+    query = db.query(AiInterview).filter(AiInterview.id == ai_id)
+    row = (query.with_for_update() if lock else query).first()
+    app = db.get(Application, row.application_id) if row else None
+    if not row or not app or app.user_id != user.id:
+        raise HTTPException(404, "Interview not found")
+    return row, app
+
+
+def _ai_open(row) -> None:
+    from backend.app.services import ai_interviews as ai
+    status_now = ai.status_of(row)
+    if status_now == "expired":
+        raise HTTPException(400, "The deadline for this interview has passed. Contact the employer if you are still interested.")
+    if status_now not in ai.OPEN_STATUSES:
+        raise HTTPException(400, "This interview is closed.")
+
+
+@router.get("/ai-interviews/{ai_id}")
+def my_ai_interview(ai_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    from backend.app.services import ai_interviews as ai
+    row, app = _my_ai_interview(db, ai_id, current_user)
+    return ai.candidate_view(row, app.job)
+
+
+@router.post("/ai-interviews/{ai_id}/start")
+def start_ai_interview(ai_id: int, body: AiStart, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """The candidate has read how AI is used and chooses to go ahead."""
+    from datetime import datetime
+    from backend.app.services import ai_interviews as ai
+    from backend.app.services import screening
+    if not body.consent:
+        raise HTTPException(400, "Confirm you have read how this interview works, or choose to speak with a person.")
+    row, app = _my_ai_interview(db, ai_id, current_user, lock=True)
+    _ai_open(row)
+    if row.status == "sent":
+        row.status, row.consent_at = "in_progress", datetime.utcnow()
+        screening.log(app, "ai_interview_started", current_user.id)
+        db.commit()
+    return ai.candidate_view(row, app.job)
+
+
+@router.post("/ai-interviews/{ai_id}/answer")
+def answer_ai_interview(ai_id: int, body: AiAnswer, background_tasks: BackgroundTasks,
+                        db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Save the answer to the current question. Returns the next step (maybe an AI follow-up)."""
+    from datetime import datetime
+    from backend.app.services import ai_interviews as ai
+    from backend.app.services import screening
+    row, app = _my_ai_interview(db, ai_id, current_user, lock=True)
+    _ai_open(row)
+    if row.status != "in_progress":
+        raise HTTPException(400, "Start the interview first.")
+    try:
+        step = ai.record_answer(row, body.answer)
+    except ai.AiInterviewError as exc:
+        raise HTTPException(400, str(exc)) from None
+    if step is None:
+        row.status, row.completed_at, row.summary_status = "completed", datetime.utcnow(), "pending"
+        screening.log(app, "ai_interview_completed", current_user.id)
+    db.commit()
+    if step is None:
+        background_tasks.add_task(_ai_after_finish, row.id)
+    return ai.candidate_view(row, app.job)
+
+
+class AiOptOut(BaseModel):
+    confirm: bool = True
+
+
+@router.post("/ai-interviews/{ai_id}/opt-out")
+def opt_out_ai_interview(ai_id: int, body: AiOptOut, background_tasks: BackgroundTasks,
+                         db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """The candidate asks to speak with a person instead. Their answers so far are deleted."""
+    from datetime import datetime
+    from backend.app.services import ai_interviews as ai
+    from backend.app.services import screening
+    row, app = _my_ai_interview(db, ai_id, current_user, lock=True)
+    _ai_open(row)
+    now = datetime.utcnow()
+    row.status, row.opted_out_at, row.closed_at, row.answers = "opted_out", now, now, []
+    screening.log(app, "ai_interview_opted_out", current_user.id)
+    db.commit()
+    background_tasks.add_task(_ai_notify, row.id, "opted_out")
+    return ai.candidate_view(row, app.job)
+
+
+def _ai_notify(ai_id: int, kind: str) -> None:
+    from backend.app.database import SessionLocal
+    from backend.app.services import ai_interviews as ai
+    db = SessionLocal()
+    try:
+        ai.notify(db, ai_id, kind)
+    finally:
+        db.close()
+
+
+def _ai_after_finish(ai_id: int) -> None:
+    from backend.app.database import SessionLocal
+    from backend.app.services import ai_interviews as ai
+    db = SessionLocal()
+    try:
+        ai.build_summary(db, ai_id)
+        ai.notify(db, ai_id, "completed")
+    finally:
+        db.close()
+
+
 def _notify_offer_team(offer_id: int, kind: str) -> None:
     from backend.app.database import SessionLocal
     from backend.app.services import offers as of
@@ -202,6 +338,9 @@ def delete_application(
             detail="Application not found or you don't have permission to delete it"
         )
 
+    from backend.app.models.ai_interview import AiInterview
+    # Written interview answers go with the application (the database cascade does this too).
+    db.query(AiInterview).filter(AiInterview.application_id == application.id).delete(synchronize_session=False)
     db.delete(application)
     db.commit()
     return {"message": "Application deleted successfully", "id": application_id}
