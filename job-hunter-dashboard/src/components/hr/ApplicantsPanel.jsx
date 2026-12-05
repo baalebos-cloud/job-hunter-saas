@@ -6,10 +6,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import {
-  Check, ChevronDown, ChevronLeft, Columns3, Eye, FileText, List, ShieldAlert, ShieldCheck, Undo2, X, XCircle,
+  CalendarPlus, Check, ChevronDown, ChevronLeft, Columns3, Eye, FileText, List, ShieldAlert, ShieldCheck, Undo2, X, XCircle,
 } from 'lucide-react';
 import { errorText } from '../../lib/session';
 import { ReadabilityBadge } from '../common/AtsReadability';
+import ScheduleDialog from './ScheduleDialog';
+import { InterviewsPanel, NextInterview, ScorecardChip } from './Interviews';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -151,6 +153,8 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
   const [declining, setDeclining] = useState(null);   // { apps, error }
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(null);
+  const [scheduling, setScheduling] = useState(null);   // { app, existing? }
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!job?.id) return;
@@ -235,6 +239,11 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
       </select>
     </>
   );
+
+  const hasInterviewStage = plan.some(s => s.kind === 'interview');
+  const afterSchedule = async (text) => {
+    setScheduling(null); onNotice({ type: 'success', text }); setReloadKey(k => k + 1); await onReload();
+  };
 
   const columns = [...plan.map(s => ({ id: String(s.id), name: s.name })), { id: DECLINED, name: 'Declined' }];
   const inColumn = col => shown.filter(a => stageValue(a) === col);
@@ -325,7 +334,8 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                       className={`rounded-xl border border-slate-200 bg-white p-3 shadow-sm ${canMove ? 'cursor-grab active:cursor-grabbing' : ''}`}>
                       <p className="text-sm font-medium text-slate-900 truncate">{app.applicant_name}</p>
                       <p className="text-xs text-slate-500">Job match {app.ats_score == null ? 'not assessed' : `${app.ats_score}%`}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1"><ScreeningChip screening={app.screening} /></div>
+                      <div className="mt-1.5 flex flex-wrap gap-1"><ScreeningChip screening={app.screening} /><ScorecardChip summary={app.scorecards} /></div>
+                      <NextInterview item={app.next_interview} />
                       {app.status === 'rejected' && app.decline_email_due_at && (
                         <p className="mt-1.5 text-xs text-rose-700">Email sends {hoursLeft(app.decline_email_due_at)}</p>)}
                       {canMove && <div className="mt-2"><StageSelect app={app} compact /></div>}
@@ -359,6 +369,7 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                         {app.stage && app.status !== 'rejected' && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{app.stage}</span>}
                         <ScreeningChip screening={app.screening} />
                         <ReadabilityBadge report={app.readability} prefix="ATS readable" />
+                        <ScorecardChip summary={app.scorecards} />
                       </div>
                       <p className="text-sm text-slate-500 truncate">{app.applicant_email}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
@@ -382,23 +393,36 @@ export default function ApplicantsPanel({ job, applications, canMove, company, o
                         {loadingResume === app.application_id ? 'Loading…' : 'Resume'}
                       </button>
                     ) : <span className="text-xs text-slate-400">Applied externally</span>}
+                    {canMove && app.status !== 'rejected' && hasInterviewStage && (
+                      <button type="button" onClick={() => setScheduling({ app })}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                        <CalendarPlus size={15} />Interview</button>)}
                     {canMove && <StageSelect app={app} />}
                   </div>
                 </div>
+                <NextInterview item={app.next_interview} />
                 <DeclineNote app={app} canMove={canMove} onUndo={undo} busy={busy} />
-                {(app.details || app.answers?.length > 0 || app.requirements?.length > 0) && (<>
+                {(app.details || app.answers?.length > 0 || app.requirements?.length > 0 || app.interview_count > 0 || app.scorecards) && (<>
                   <button type="button" onClick={() => setOpen(o => (o === app.application_id ? null : app.application_id))} aria-expanded={isOpen}
                     className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800">
                     <ChevronDown size={15} className={isOpen ? 'rotate-180' : ''} />
                     {isOpen ? 'Hide application' : `View application (${app.answers?.length || 0} answer${app.answers?.length === 1 ? '' : 's'})`}
                   </button>
-                  {isOpen && <><Requirements items={app.requirements} />{(app.details || app.answers?.length > 0) && <AnswersPanel app={app} />}</>}
+                  {isOpen && <>
+                    {(app.interview_count > 0 || app.scorecards) && (
+                      <InterviewsPanel applicationId={app.application_id} canMove={canMove} onNotice={onNotice} reloadKey={reloadKey}
+                        onChange={onReload} onReschedule={item => setScheduling({ app, existing: item })} />)}
+                    <Requirements items={app.requirements} />{(app.details || app.answers?.length > 0) && <AnswersPanel app={app} />}</>}
                 </>)}
               </div>
             );
           })}
         </div>
       )}
+
+      {scheduling && (
+        <ScheduleDialog app={scheduling.app} existing={scheduling.existing} job={job} stages={plan}
+          onClose={() => setScheduling(null)} onDone={afterSchedule} />)}
 
       {declining && (declining.apps.length === 0 ? null : (
         <DeclineDialog apps={declining.apps} job={job} company={company} templates={templates} busy={busy} error={declining.error}

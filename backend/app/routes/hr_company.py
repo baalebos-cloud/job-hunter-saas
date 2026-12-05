@@ -125,7 +125,10 @@ def set_default_stages(body: StageNames, request: Request, db: Session = Depends
 
 
 def _plan_out(plan) -> dict:
-    return {'stages': [{'id': s.id, 'name': s.name, 'kind': s.kind, 'position': s.position} for s in plan]}
+    from backend.app.services.interviews import criteria_of
+    return {'stages': [{'id': s.id, 'name': s.name, 'kind': s.kind, 'position': s.position,
+                        **({'scorecard': criteria_of(s), 'scorecard_is_default': not s.scorecard} if s.kind == 'interview' else {})}
+                       for s in plan]}
 
 
 @router.get('/jobs/{job_id}/plan')

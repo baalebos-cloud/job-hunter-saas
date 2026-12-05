@@ -8,6 +8,7 @@ import {
 import { errorText } from '../../lib/session';
 import ApplicationFormBuilder from './ApplicationFormBuilder';
 import ApplicantsPanel from './ApplicantsPanel';
+import MyInterviews from './Interviews';
 import TeamPanel from './TeamPanel';
 import HiringTeamDialog from './HiringTeamDialog';
 import JobDetailsFields from './JobDetailsFields';
@@ -205,6 +206,7 @@ export default function HRPortal() {
     ...(can('post_jobs') ? [{ id: 'post', label: 'Post a job', icon: Plus }] : []),
     { id: 'my-jobs', label: 'Job postings', icon: Briefcase, count: myJobs.length },
     { id: 'applications', label: 'Applicants', icon: Users, count: selectedJob ? applications.length : undefined },
+    { id: 'interviews', label: 'My interviews', icon: CalendarCheck },
     { id: 'team', label: 'Team', icon: UsersRound },
     ...(can('manage_team') && company ? [{ id: 'company', label: 'Company', icon: Settings2 }] : []),
   ];
@@ -545,6 +547,8 @@ export default function HRPortal() {
           </div>
         );
       })()}
+
+      {tab === 'interviews' && <MyInterviews onNotice={setNotice} />}
 
       {/* Applicants */}
       {tab === 'applications' && (!selectedJob ? (
