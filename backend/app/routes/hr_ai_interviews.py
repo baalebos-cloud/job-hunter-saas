@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import SessionLocal, get_db
 from backend.app.models.ai_interview import AiInterview
+from backend.app.models.application import Application
 from backend.app.models.user import User
 from backend.app.routes.hr_interviews import _application
 from backend.app.services import ai_interviews as ai
@@ -138,6 +139,10 @@ def send(application_id: int, request: Request, background: BackgroundTasks, db:
          member: Member = Depends(require_permission('move_candidates'))):
     _require_enabled(member)
     app, job = _application(db, member, application_id)
+    # Lock the applicant's row so two teammates sending at once cannot both pass the
+    # one-open-interview check: the second waits here, then sees the first interview.
+    app = (db.query(Application).filter(Application.id == app.id)
+           .populate_existing().with_for_update().one())
     setup = ai.setup_of(job)
     if not setup:
         raise HTTPException(400, 'Set up the written AI interview for this job first (My jobs → AI interview).')
