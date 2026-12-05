@@ -71,10 +71,11 @@ def _link(path: str = '/help') -> str:
     return f"{settings.FRONTEND_URL.rstrip('/')}{path}"
 
 
-def _deliver(to: str, subject: str, body: str, reply_to: str | None = None) -> bool:
+def _deliver(to: str, subject: str, body: str, reply_to: str | None = None, attachments: list[dict] | None = None) -> bool:
     from backend.app.utils import email
+    extra = {**({'reply_to': reply_to} if reply_to else {}), **({'attachments': attachments} if attachments else {})}
     try:
-        return email.send_account_message(to, subject, body, **({'reply_to': reply_to} if reply_to else {}))
+        return email.send_account_message(to, subject, body, **extra)
     except Exception as exc:     # never let mail failure break the request
         logger.warning('support_email_failed error_type=%s', type(exc).__name__)
         return False

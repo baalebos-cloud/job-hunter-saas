@@ -3,6 +3,7 @@
 # Every message goes through Resend's HTTPS API when RESEND_API_KEY is set.
 # Railway blocks outbound SMTP, so SMTP is only a fallback for local setups.
 # =============================================================================
+import base64
 import logging
 import httpx
 import smtplib
@@ -10,17 +11,22 @@ import ssl
 from datetime import datetime
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
 from backend.app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 
-def _send(to_email: str, subject: str, html_content: str, reply_to: str | None = None) -> bool:
+def _send(to_email: str, subject: str, html_content: str, reply_to: str | None = None,
+          attachments: list[dict] | None = None) -> bool:
     """Deliver one email. Resend (HTTPS) when configured, else SMTP over SSL.
 
     Every flow (password reset, welcome, notifications) uses this, so no
     message silently depends on SMTP on a host that blocks it."""
     extra = {"reply_to": reply_to} if reply_to else {}
+    if attachments:
+        extra["attachments"] = attachments
     if settings.RESEND_API_KEY:
         return _send_resend_verification(to_email, subject, html_content, **extra)
     if not settings.SMTP_HOST:
@@ -29,15 +35,23 @@ def _send(to_email: str, subject: str, html_content: str, reply_to: str | None =
     return _send_smtp(to_email, subject, html_content, **extra)
 
 
-def _send_smtp(to_email: str, subject: str, html_content: str, reply_to: str | None = None) -> bool:
+def _send_smtp(to_email: str, subject: str, html_content: str, reply_to: str | None = None,
+               attachments: list[dict] | None = None) -> bool:
     """SMTP over SSL (local development and hosts that allow outbound SMTP)."""
-    msg = MIMEMultipart("alternative")
+    msg = MIMEMultipart("mixed" if attachments else "alternative")
     msg["Subject"] = subject
     msg["From"]    = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
     msg["To"]      = to_email
     if reply_to:
         msg["Reply-To"] = reply_to
     msg.attach(MIMEText(html_content, "html"))
+    for item in attachments or []:
+        maintype, _, subtype = item.get("content_type", "application/octet-stream").partition("/")
+        part = MIMEBase(maintype, subtype)
+        part.set_payload(item["content"])
+        encoders.encode_base64(part)
+        part.add_header("Content-Disposition", "attachment", filename=item["filename"])
+        msg.attach(part)
 
     try:
         with smtplib.SMTP_SSL(settings.SMTP_HOST, int(settings.SMTP_PORT)) as server:
@@ -51,13 +65,18 @@ def _send_smtp(to_email: str, subject: str, html_content: str, reply_to: str | N
         return False
 
 
-def _send_resend_verification(to_email: str, subject: str, html_content: str, reply_to: str | None = None) -> bool:
+def _send_resend_verification(to_email: str, subject: str, html_content: str, reply_to: str | None = None,
+                              attachments: list[dict] | None = None) -> bool:
     # HTTPS works on Railway Hobby. Do not fall back to SMTP on API
     # failure: a timed-out send may already have been accepted.
     payload = {"from": f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>",
                "to": [to_email], "subject": subject, "html": html_content}
     if reply_to:
         payload["reply_to"] = [reply_to]
+    if attachments:
+        payload["attachments"] = [{"filename": a["filename"], "content": base64.b64encode(a["content"]).decode(),
+                                   **({"content_type": a["content_type"]} if a.get("content_type") else {})}
+                                  for a in attachments]
     try:
         response = httpx.post(
             "https://api.resend.com/emails",
@@ -177,9 +196,11 @@ def send_verification_email(to_email: str, token: str, full_name: str = "") -> b
     return send_account_message(to_email, subject, html_content)
 
 
-def send_account_message(to_email: str, subject: str, html_content: str, reply_to: str | None = None) -> bool:
-    """Account-access messages (verification, employer approval). Same transport as every other email."""
-    return _send(to_email, subject, html_content, reply_to=reply_to)
+def send_account_message(to_email: str, subject: str, html_content: str, reply_to: str | None = None,
+                         attachments: list[dict] | None = None) -> bool:
+    """Account-access messages (verification, employer approval). Same transport as every other email.
+    ``attachments``: [{filename, content (bytes), content_type}], e.g. a calendar invite."""
+    return _send(to_email, subject, html_content, reply_to=reply_to, attachments=attachments)
 
 
 def send_welcome_email(to_email: str, full_name: str = "") -> bool:

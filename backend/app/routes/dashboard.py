@@ -59,12 +59,15 @@ def list_applied_jobs(
     ).filter(
         Application.user_id == current_user.id
     ).order_by(Application.id.desc()).all()
+    interviews = _candidate_interviews(db, [a.id for a in applications])
 
     return [
         {
             "id": app.id,
             "job_id": app.job_id,
             "status": candidate_status(app),
+            # Interviews the employer booked (upcoming, or cancelled ones still ahead).
+            "interviews": interviews.get(app.id, []),
             "ats_score": app.ats_score,
             "created_at": app.created_at,
             "submission_method": app.submission_method,
@@ -83,6 +86,29 @@ def list_applied_jobs(
         }
         for app in applications
     ]
+
+
+def _candidate_interviews(db: Session, app_ids: list[int]) -> dict[int, list[dict]]:
+    from datetime import datetime, timedelta
+    from backend.app.models.company import InterviewStage
+    from backend.app.models.interview import Interview
+    from backend.app.models.user import User as Person
+    from backend.app.services import interviews as iv
+    if not app_ids:
+        return {}
+    now = datetime.utcnow()
+    rows = (db.query(Interview).filter(Interview.application_id.in_(app_ids), Interview.starts_at >= now - timedelta(hours=12))
+            .order_by(Interview.starts_at).all())
+    stages = {s.id: s.name for s in db.query(InterviewStage).filter(InterviewStage.id.in_({r.stage_id for r in rows} or {-1}))}
+    out: dict[int, list[dict]] = {}
+    for r in rows:
+        names = [((p.full_name or '').split() or [''])[0] for p in
+                 (db.get(Person, uid) for uid in iv.panel_ids(r.id, db)) if p and (p.full_name or '').strip()]
+        out.setdefault(r.application_id, []).append({
+            'stage': stages.get(r.stage_id, 'Interview'), 'when': iv.when_text(r), 'starts_at': r.starts_at.isoformat() + 'Z',
+            'duration_minutes': r.duration_minutes, 'location_kind': r.location_kind,
+            'location': r.location, 'message': r.message, 'status': r.status, 'with': names})
+    return out
 
 
 @router.delete("/applied/{application_id}")

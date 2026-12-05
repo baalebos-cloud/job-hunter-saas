@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 from pydantic import BaseModel
 
 from backend.app.database import get_db
@@ -227,6 +227,11 @@ def job_applications(
         Application.job_id == job_id
     ).order_by(Application.created_at.desc()).all()
     from backend.app.routes.hr_pipeline import application_view
+    from backend.app.services import interviews as iv
+    if iv.only_own_interviews(member):     # Interviewers see only the people they interview
+        mine = iv.application_ids_for_interviewer(db, member.user.id, job.id)
+        apps = [a for a in apps if a.id in mine]
+    interview_info = _interview_info(db, member, [a.id for a in apps], stage_names)
     now = datetime.utcnow()
 
     return [
@@ -249,9 +254,46 @@ def job_applications(
             "answers": a.answers or [],
             # Must-have answers, requirement breakdown and decline details (ATS screening).
             **application_view(a, now),
+            # Next interview and scorecard summary (hidden until this person submitted their own).
+            **interview_info.get(a.id, {'next_interview': None, 'scorecards': None}),
         }
         for a in apps
     ]
+
+
+def _interview_info(db: Session, member: Member, app_ids: list[int], stage_names: dict) -> dict:
+    from backend.app.models.interview import Interview, InterviewPanelist, Scorecard
+    from backend.app.services import interviews as iv
+    if not app_ids:
+        return {}
+    rows = db.query(Interview).filter(Interview.application_id.in_(app_ids)).order_by(Interview.starts_at).all()
+    if iv.only_own_interviews(member):
+        mine = iv.interview_ids_for(db, member.user.id)
+        rows = [r for r in rows if r.id in mine]
+    panel_counts: dict[int, int] = {}
+    for interview_id, in db.query(InterviewPanelist.interview_id).filter(
+            InterviewPanelist.interview_id.in_([r.id for r in rows if r.status == 'scheduled'] or [-1])):
+        panel_counts[interview_id] = panel_counts.get(interview_id, 0) + 1
+    cards: dict[int, list] = {}
+    for card in db.query(Scorecard).filter(Scorecard.application_id.in_(app_ids)):
+        cards.setdefault(card.application_id, []).append(card)
+    readable = iv.visible_application_ids(db, member, app_ids)
+    now = datetime.utcnow()
+    out = {}
+    for app_id in app_ids:
+        mine = [r for r in rows if r.application_id == app_id]
+        upcoming = [r for r in mine if r.status == 'scheduled' and r.starts_at >= now - timedelta(hours=2)]
+        nxt = upcoming[0] if upcoming else None
+        expected = sum(panel_counts.get(r.id, 0) for r in mine if r.status == 'scheduled')
+        got = cards.get(app_id, [])
+        out[app_id] = {
+            'next_interview': {'id': nxt.id, 'stage': stage_names.get(nxt.stage_id) or 'Interview', 'when': iv.when_text(nxt),
+                               'starts_at': nxt.starts_at.isoformat() + 'Z', 'location_kind': nxt.location_kind} if nxt else None,
+            'interview_count': len([r for r in mine if r.status == 'scheduled']),
+            'scorecards': (iv.summary(got, expected) if app_id in readable else
+                           {'submitted': len(got), 'expected': expected, 'hidden': True}) if (got or expected) else None,
+        }
+    return out
 
 
 @router.get('/applications/{application_id}/resume')
@@ -260,6 +302,9 @@ def applicant_resume(application_id: int, db: Session = Depends(get_db), member:
     if not application or not application.job or application.submission_method != 'baalebos':
         raise HTTPException(404, 'Application not found')
     _application_job(db, member, application)
+    from backend.app.services import interviews as iv
+    if iv.only_own_interviews(member) and application.id not in iv.application_ids_for_interviewer(db, member.user.id):
+        raise HTTPException(404, 'Application not found')
     resume = db.query(Resume).filter(Resume.id == application.resume_id,
                                      Resume.owner_id == application.user_id).first()
     if not resume:

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { ArrowDown, ArrowUp, Loader2, Plus, X } from 'lucide-react';
 import { errorText } from '../../lib/session';
+import ScorecardCriteria from './ScorecardCriteria';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const h = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -86,7 +87,8 @@ export default function InterviewPlanDialog({ job, onClose, onSaved, canEdit }) 
           {!plan ? (error ? null : <div className="py-6 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>)
             : canEdit ? <StageList stages={middle} onChange={setMiddle} first={plan[0].name} last={plan[plan.length - 1].name} idPrefix="plan" />
               : <ol className="space-y-2 text-sm list-decimal pl-5">{plan.map(s => <li key={s.id}>{s.name}{s.applicants ? ` · ${s.applicants}` : ''}</li>)}</ol>}
-          {canEdit && plan && <p className="mt-4 text-xs text-slate-500">A stage with applicants in it can’t be removed until they’re moved. Scorecards per stage and an AI interview stage come later.</p>}
+          {canEdit && plan && <p className="mt-4 text-xs text-slate-500">A stage with applicants in it can’t be removed until they’re moved. Save the plan before setting scorecards for new stages.</p>}
+          {plan && <ScorecardCriteria stages={plan} canEdit={canEdit} />}
         </div>
         <div className="px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-3">
           {error && <p role="alert" className="mr-auto text-sm text-rose-700">{error}</p>}

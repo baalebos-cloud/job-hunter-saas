@@ -6,7 +6,7 @@ The Admin invites teammates by email with a role:
 * ``admin``          everything, including the team and company settings
 * ``recruiter``      every job and candidate; posts and edits jobs
 * ``hiring_manager`` only jobs they are on the hiring team for; can move candidates
-* ``interviewer``    only jobs they are on the hiring team for; read-only for now
+* ``interviewer``    only the applicants they are booked to interview; fills in their own scorecards
 
 A person belongs to one company. Invite links are single-use, stored hashed and
 expire after ``INVITE_DAYS``.
@@ -110,3 +110,4 @@ class InterviewStage(Base):
     name = Column(String(60), nullable=False)
     position = Column(Integer, nullable=False)
     kind = Column(String(20), nullable=False, default='interview')   # review | interview | offer
+    scorecard = Column(JSON, nullable=True)       # [{id, label}] criteria interviewers rate 1-4 (interview stages)
