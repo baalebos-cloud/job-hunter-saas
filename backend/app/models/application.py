@@ -23,6 +23,8 @@ class Application(Base):
     answers = Column(JSON, nullable=True)
     # Where the application sits in the job's interview plan (employer jobs).
     stage_id = Column(Integer, ForeignKey("interview_stages.id", ondelete="SET NULL"), nullable=True, index=True)
+    # ATS readability of the resume sent (score, grade, issue labels), for the employer.
+    readability = Column(JSON, nullable=True)
 
     user = relationship("User", back_populates="applications")
     job = relationship("Job", back_populates="applications")

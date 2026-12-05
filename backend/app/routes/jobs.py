@@ -277,6 +277,8 @@ def apply_for_job(job_id: int, payload: ApplicationRequest, background_tasks: Ba
         app.job_snapshot = {"title":job.title,"company":job.company,"description":job.description,"url":job.url}
         app.submission_method = 'baalebos' if internal else 'external_handoff'
         app.ats_score = _compute_ats_score(selected,job)
+        from backend.app.services.ats_check import summary as readability_summary
+        app.readability = readability_summary((selected.analysis_data or {}).get('ats_check')) if selected else None
         if internal:
             app.applicant_details, app.answers = details, snapshot
             if payload.save_to_profile:

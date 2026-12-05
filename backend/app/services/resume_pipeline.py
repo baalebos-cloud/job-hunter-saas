@@ -86,6 +86,10 @@ def _run_pipeline(content, filename, job_description, job_title, region, task_id
         exported_resume = export_strict(tailored, region, requirements, max_pages)
         stage = 'score_exported_pdf'
         analysis = score_requirements(extract_text(exported_resume.pdf, 'resume.pdf'), clean_jd, requirements)
+        stage = 'ats_check'
+        from backend.app.services import ats_check
+        # How well an ATS reads the file the candidate uploaded, and the one Baalebos produced.
+        source_check, output_check = ats_check.check(content, filename), ats_check.check(exported_resume.pdf, 'resume.pdf')
     except ValueError as exc:
         raise PipelineFailure(422, str(exc)) from exc
     except Exception as exc:
@@ -105,7 +109,7 @@ def _run_pipeline(content, filename, job_description, job_title, region, task_id
         # Missing requirements are suggestions only; they enter the resume
         # solely through /regenerate with explicit confirmation.
         suggested_skills=missing_skills, confirmed_keywords=[],
-        document=exported_resume.info())
+        document=exported_resume.info(), source_check=source_check, ats_check=output_check)
     return tailored, analysis, exported_resume.pdf
 
 

@@ -17,6 +17,7 @@ from backend.app.database import get_db
 from backend.app.dependencies.auth import get_current_user
 from backend.app.dependencies.plan_guard import require_scan_quota
 from backend.app.models.resume import Resume
+from backend.app.services import ats_check
 from backend.app.services.resume_pipeline import (PipelineFailure, complete_record, export_strict,
                                                   provider_diagnostics, run_pipeline)  # noqa: F401 (re-export)
 
@@ -251,6 +252,7 @@ def regenerate(task_id: str, body: RegenerateRequest, db: Session=Depends(get_db
     analysis.update(rescored, suggested_skills=[k for k in split_missing(rescored.get('missing_list', []))[0]
                                                 if normalize(k) not in confirmed_keys],
                     confirmed_keywords=confirmed, document=exported_resume.info(),
+                    ats_check=ats_check.check(exported_resume.pdf, 'resume.pdf'),
                     scores={'before': analysis.get('original_score'), 'after': rescored['overall_score']},
                     task_id=task_id, resume_id=task_id, status='success')
     store_pdf(record, exported_resume.pdf)
@@ -329,7 +331,8 @@ def edit_resume(task_id: str, body: EditRequest, db: Session=Depends(get_db), cu
         raise HTTPException(422, 'The resume could not be re-rendered. Please retry.') from exc
     if rescored:
         analysis.update(rescored, scores={'before': analysis.get('original_score'), 'after': rescored['overall_score']})
-    analysis.update(document=exported.info(), edited_at=datetime.utcnow().isoformat() + 'Z', task_id=task_id,
+    analysis.update(document=exported.info(), ats_check=ats_check.check(exported.pdf, 'resume.pdf'),
+                    edited_at=datetime.utcnow().isoformat() + 'Z', task_id=task_id,
                     resume_id=task_id, status='success')
     store_pdf(record, exported.pdf)
     record.parsed_data = json.dumps(updated)
