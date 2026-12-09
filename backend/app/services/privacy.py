@@ -222,10 +222,13 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
             db.query(LDV).filter(column == user.id).update({column: None}, synchronize_session=False)
         from backend.app.models.compliance import ComplianceChange, ComplianceItem, FeatureSignoff
         from backend.app.models.privacy_request import PrivacyRequest, PrivacyRequestEvent
+        from backend.app.models.legal_matter import LegalMatter, LegalMatterEvent, LegalMatterFile
         for model, column in ((ComplianceItem, ComplianceItem.owner_id), (ComplianceItem, ComplianceItem.created_by),
                               (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by),
                               (PrivacyRequest, PrivacyRequest.user_id), (PrivacyRequest, PrivacyRequest.owner_id),
-                              (PrivacyRequest, PrivacyRequest.created_by), (PrivacyRequestEvent, PrivacyRequestEvent.user_id)):
+                              (PrivacyRequest, PrivacyRequest.created_by), (PrivacyRequestEvent, PrivacyRequestEvent.user_id),
+                              (LegalMatter, LegalMatter.assignee_id), (LegalMatter, LegalMatter.created_by),
+                              (LegalMatterFile, LegalMatterFile.uploaded_by), (LegalMatterEvent, LegalMatterEvent.user_id)):
             db.query(model).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,
