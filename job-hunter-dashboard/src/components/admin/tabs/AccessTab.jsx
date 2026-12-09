@@ -7,12 +7,14 @@ import { Banner, Button, Chip, SearchInput, SectionHeader, Spinner, card } from 
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
-const FIRST = ['product_manager', 'social_media_manager', 'general_counsel', 'legal_counsel', 'privacy_officer', 'compliance_officer', 'legal_viewer'];
+const FIRST = ['product_manager', 'head_of_marketing', 'marketing_manager', 'social_media_manager', 'community_manager', 'ambassador_lead', 'partnerships_manager', 'growth_analyst', 'general_counsel', 'legal_counsel', 'privacy_officer', 'compliance_officer', 'legal_viewer'];
 const LABELS = {
   super_admin: 'Super admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
   general_counsel: 'General Counsel', privacy_officer: 'Privacy & Data Protection Officer', legal_viewer: 'Legal viewer',
   security_auditor: 'Security auditor', engineering_lead: 'Engineering lead', compliance_officer: 'Compliance officer', viewer: 'Viewer',
-  finance_manager: 'Finance manager', finance_analyst: 'Finance analyst',
+  finance_manager: 'Finance manager', finance_analyst: 'Finance analyst', head_of_marketing: 'Head of Marketing',
+  marketing_manager: 'Marketing manager', community_manager: 'Community manager', ambassador_lead: 'Ambassador programme lead',
+  partnerships_manager: 'Partnerships manager', growth_analyst: 'Growth analyst',
 };
 const label = (role) => LABELS[role] || role;
 

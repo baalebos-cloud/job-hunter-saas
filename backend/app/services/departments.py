@@ -19,7 +19,7 @@ DEPARTMENTS = {
     'engineering': ('Engineering', 'Builds and runs the platform'),
     'product': ('Product', 'Roadmap, features and user feedback'),
     'support': ('Customer Support', 'Answers customer requests'),
-    'marketing': ('Marketing & Social Media', 'Social media, content and campaigns'),
+    'marketing': ('Marketing', 'Brand, campaigns, community, ambassadors, partnerships and growth'),
     'sales': ('Sales & Partnerships', 'Employers, partners and enterprise customers'),
     'finance': ('Finance', 'Revenue, subscriptions, payments and reporting'),
     'people': ('People (HR)', 'Hiring, onboarding and staff matters'),
@@ -33,6 +33,12 @@ ROLE_DEPARTMENT = {
     'super_admin': 'leadership',
     'product_manager': 'product',
     'social_media_manager': 'marketing',
+    'head_of_marketing': 'marketing',
+    'marketing_manager': 'marketing',
+    'community_manager': 'marketing',
+    'ambassador_lead': 'marketing',
+    'partnerships_manager': 'marketing',
+    'growth_analyst': 'marketing',
     'general_counsel': 'legal',
     'legal_counsel': 'legal',
     'privacy_officer': 'legal',
@@ -51,7 +57,9 @@ ROLE_LABELS = {
     'privacy_officer': 'Privacy & Data Protection Officer', 'legal_viewer': 'Legal viewer',
     'compliance_officer': 'Compliance officer', 'security_auditor': 'Security auditor',
     'engineering_lead': 'Engineering lead', 'finance_manager': 'Finance manager', 'finance_analyst': 'Finance analyst',
-    'viewer': 'Viewer',
+    'viewer': 'Viewer', 'head_of_marketing': 'Head of Marketing', 'marketing_manager': 'Marketing manager',
+    'community_manager': 'Community manager', 'ambassador_lead': 'Ambassador programme lead',
+    'partnerships_manager': 'Partnerships manager', 'growth_analyst': 'Growth analyst',
 }
 
 

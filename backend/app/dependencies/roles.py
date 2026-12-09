@@ -45,11 +45,15 @@ PERMISSIONS = {
     'matters:admin': 'Place or lift a legal hold on a matter, and delete closed matters that are not on hold',
     'finance:read': 'Finance: revenue estimate, subscriptions by plan and payment problems (totals only)',
     'finance:customers': 'Finance: the accounts behind failed or cancelled payments (contains personal data)',
+    'marketing:read': 'Marketing: campaigns and their results, the content calendar and the feature promotion list',
+    'marketing:manage': 'Marketing: plan campaigns, calendar posts and feature wording (cannot approve)',
+    'marketing:approve': 'Marketing: approve campaigns and feature wording, or send campaigns back to draft',
 }
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
-                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'matters:read', 'finance:read')
+                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'matters:read', 'finance:read',
+                       'marketing:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
@@ -64,8 +68,19 @@ DEFAULT_MATRIX = {
     'product_manager': ('Product, go-to-market and customer support',
                         ['analytics:read', 'growth:read', 'campaigns:read', 'content:read', 'support:manage',
                          'reports:read', 'metrics:read']),
-    'social_media_manager': ('Social media: content insights and campaign results (no personal data)',
-                             ['analytics:read', 'campaigns:read', 'content:read']),
+    'social_media_manager': ('Social media: campaigns, the content calendar and content insights (no personal data)',
+                             ['analytics:read', 'campaigns:read', 'content:read', 'marketing:read', 'marketing:manage']),
+    'head_of_marketing': ('Head of Marketing: runs the Marketing department and approves campaigns and feature wording',
+                          ['marketing:read', 'marketing:manage', 'marketing:approve', 'analytics:read', 'growth:read',
+                           'campaigns:read', 'content:read', 'reports:read']),
+    'marketing_manager': ('Marketing: campaigns, the content calendar and feature promotion (no personal data)',
+                          ['marketing:read', 'marketing:manage', 'analytics:read', 'campaigns:read', 'content:read']),
+    'community_manager': ('Marketing: online communities and engagement (no personal data)',
+                          ['marketing:read', 'content:read']),
+    'ambassador_lead': ('Marketing: the campus ambassador programme', ['marketing:read', 'campaigns:read']),
+    'partnerships_manager': ('Marketing: partnerships and collaborations', ['marketing:read', 'campaigns:read']),
+    'growth_analyst': ('Marketing: registrations, campaign results and growth reports, read only (no personal data)',
+                       ['marketing:read', 'analytics:read', 'growth:read', 'campaigns:read', 'reports:read']),
     'general_counsel': ('Head of Legal: approves and publishes legal documents',
                         ['legal:read', 'legal:manage', 'legal:approve', 'legal:publish', 'privacy:manage',
                          'audit:read', 'users:read', 'compliance:read', 'compliance:manage', 'features:signoff',
