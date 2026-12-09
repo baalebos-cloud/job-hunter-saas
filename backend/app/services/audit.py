@@ -136,3 +136,18 @@ def flush(timeout: float = 5.0):
     end = time.monotonic() + timeout
     while _queue.unfinished_tasks and time.monotonic() < end:
         time.sleep(0.01)
+
+
+def discard_pending(timeout: float = 5.0):
+    """Drop queued records and wait for any in-flight batch (test isolation).
+
+    The writer resolves its session factory at write time, so records left
+    over from one test would otherwise be persisted into the next test's DB.
+    """
+    while True:
+        try:
+            _queue.get_nowait()
+        except queue.Empty:
+            break
+        _queue.task_done()
+    flush(timeout)
