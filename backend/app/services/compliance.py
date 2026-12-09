@@ -24,7 +24,26 @@ STATUSES = {'not_assessed': 'Not assessed', 'in_progress': 'In progress', 'at_ri
 FEATURES = {'ai_interviews': 'Written AI interviews', 'offers': 'Offers', 'analytics': 'Analytics',
             'resume_ai': 'Resume AI', 'job_alerts': 'Job alerts', 'payments': 'Payments'}
 # Features that need a legal sign-off before any company can turn them on.
-GATED = {'ai_interviews': 'Written AI interviews (employer portal)'}
+GATED = {'ai_interviews': 'Written AI interviews (employer portal)',
+         'ambassador_applications': 'Campus ambassador applications (public page)'}
+# What each sign-off means, shown to the person deciding.
+GATE_TEXT = {
+    'ai_interviews': {
+        'pending': 'Until it is approved, company Admins see the switch greyed out with “Waiting for Baalebos legal '
+                   'review”, and the server refuses it.',
+        'approved': 'Feature approved. Companies can now turn it on.',
+        'withdraw': 'No company can send new interviews after this. Interviews already sent can still be finished. '
+                    'The Admins of companies that have it turned on will be emailed.',
+        'withdrawn': 'Approval withdrawn. Nothing new can be sent; the Admins of companies using it were emailed.'},
+    'ambassador_applications': {
+        'pending': 'Until it is approved, the public application page says applications are not open, and the server '
+                   'refuses applications. It collects students’ names, emails, schools, countries and motivations: '
+                   'check the privacy notice covers this before approving.',
+        'approved': 'Approved. The public ambassador application page is now open.',
+        'withdraw': 'The public application page closes at once. Applications already received stay in the review '
+                    'queue and existing ambassadors are not affected.',
+        'withdrawn': 'Approval withdrawn. The public application page is closed.'},
+}
 DECISIONS = ('approved', 'rejected', 'withdrawn')
 # Names (and the law they refer to) only. Counsel writes the substance; status starts at Not assessed.
 SUGGESTED = [
@@ -313,11 +332,17 @@ def signoff_view(db: Session, feature: str) -> dict:
     item_ids = {i for r in rows for i in (r.item_ids or [])}
     titles = {i.id: i.title for i in db.query(ComplianceItem).filter(ComplianceItem.id.in_(item_ids or [-1]))}
     turned_on = 0
+    usage = None
     if feature == 'ai_interviews':
         turned_on = db.query(Company).filter(Company.ai_interviews_enabled.is_(True)).count()
+        usage = f"{turned_on} compan{'y has' if turned_on == 1 else 'ies have'} turned it on."
+    elif feature == 'ambassador_applications':
+        from backend.app.models.ambassador import AmbassadorApplication
+        received = db.query(AmbassadorApplication).count()
+        usage = f"{received} application{'' if received == 1 else 's'} received."
     return {
         'feature': feature, 'label': GATED[feature], 'status': rows[0].decision if rows else 'pending',
-        'companies_turned_on': turned_on,
+        'companies_turned_on': turned_on, 'usage': usage, 'text': GATE_TEXT[feature],
         'history': [{'id': r.id, 'decision': r.decision, 'note': r.note, 'by': names.get(r.decided_by),
                      'at': r.decided_at,
                      'items': [{'id': i, 'title': titles.get(i, 'Deleted entry')} for i in (r.item_ids or [])]}

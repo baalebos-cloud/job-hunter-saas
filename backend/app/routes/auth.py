@@ -111,7 +111,12 @@ def _attribute_referral(db: Session, new_user: User, ref_code: str | None):
     from backend.app.models.referral import Referral
     try:
         referrer = db.query(User).filter(User.referral_code == ref_code.strip()[:64]).first()
-        if not referrer or referrer.id == new_user.id:
+        if not referrer:
+            # A campus ambassador code; it only counts once the ambassador is active and trained.
+            from backend.app.services import ambassadors
+            ambassadors.attribute(db, new_user, ref_code)
+            return
+        if referrer.id == new_user.id:
             return
         if db.query(Referral).filter(Referral.referred_email == new_user.email).first():
             return

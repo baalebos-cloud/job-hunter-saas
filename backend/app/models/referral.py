@@ -35,6 +35,9 @@ class Referral(Base):
     paid_out        = Column(Boolean, default=False)
     created_at      = Column(DateTime, default=datetime.utcnow)
     converted_at    = Column(DateTime, nullable=True)
+    # Set when the sign-up used a campus ambassador code (models/ambassador.py).
+    ambassador_id   = Column(Integer, ForeignKey("ambassadors.id", ondelete="SET NULL", name="fk_referrals_ambassador"),
+                             nullable=True, index=True)
 
     referrer        = relationship("User", foreign_keys=[referrer_id], back_populates="referrals_made")
     referred_user   = relationship("User", foreign_keys=[referred_user_id])
