@@ -33,6 +33,7 @@ from backend.app.routes import compliance as compliance_router
 from backend.app.routes import staff_invites as staff_invites_router
 from backend.app.routes import studio as studio_router
 from backend.app.routes import privacy as privacy_router
+from backend.app.routes import privacy_console as privacy_console_router
 from backend.app.routes import support as support_router
 from backend.app.routes import team as team_router
 from backend.app.routes import public_api as public_api_router
@@ -108,6 +109,9 @@ RATE_LIMITS = {
     "/api/v1/resume/download":   (60,  60),
     "/api/v1/resume":            (20,  60),   # 20 requests per 60 seconds
     "/api/v1/privacy/export":    (5,  3600),
+    "/api/v1/privacy/requests/public": (10, 3600),   # plus per-IP and per-email limits in the route
+    "/api/v1/privacy/requests/verify":  (20, 3600),
+    "/api/v1/privacy/requests/download": (20, 3600),
     "/api/v1/governance/summary": (60, 60),
     "/api/v1/billing/webhook":   (200, 60),   # Stripe webhooks — never throttle
     "default":                   (100, 60),   # 100 requests per 60 seconds
@@ -323,6 +327,7 @@ app.include_router(compliance_router.router, prefix="/api/v1/console/compliance"
 app.include_router(staff_invites_router.router, prefix="/api/v1/staff-invites", tags=["Staff invitations"])
 app.include_router(studio_router.router, prefix="/api/v1/studio", tags=["Resume Studio"])
 app.include_router(privacy_router.router, prefix="/api/v1/privacy", tags=["Privacy"])
+app.include_router(privacy_console_router.router, prefix="/api/v1/console/privacy", tags=["Privacy console"])
 app.include_router(governance_router.router, prefix="/api/v1/governance", tags=["Governance"])
 app.include_router(support_router.router, prefix="/api/v1/support", tags=["Support"])
 app.include_router(team_router.router, prefix="/api/v1/team", tags=["Team"])

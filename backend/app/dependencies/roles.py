@@ -46,7 +46,7 @@ PERMISSIONS = {
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
-                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'finance:read')
+                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'finance:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
