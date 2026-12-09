@@ -6,6 +6,7 @@ import {
 import { assetUrl, clearSession, errorText } from '../lib/session';
 import PhotoCropper from './profile/PhotoCropper';
 import ProfileResume from './profile/ProfileResume';
+import PrivacyRequests from './profile/PrivacyRequests';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const PROFICIENCIES = ['Basic', 'Intermediate', 'Advanced', 'Fluent', 'Native'];
@@ -147,7 +148,7 @@ export default function ProfilePage() {
   };
   const remove = (path, what) => { if (confirm(`Remove ${what}?`)) run(() => axios.delete(`${API}/profile/${path}`, { headers: headers() }), `${what[0].toUpperCase()}${what.slice(1)} removed`); };
   const deleteAccount = async () => {
-    if (prompt('This permanently deletes your account, resumes and applications. Type DELETE to confirm.') !== 'DELETE') return;
+    if (prompt('This permanently deletes your account, resumes and applications. If you have a paid plan, it is cancelled first so you are not charged again. Type DELETE to confirm.') !== 'DELETE') return;
     try { await axios.delete(`${API}/profile/me`, { headers: headers() }); clearSession(); window.location.href = '/login'; }
     catch (err) { setToast(''); alert(errorText(err, 'Could not delete the account.')); }
   };
@@ -319,6 +320,8 @@ export default function ProfilePage() {
             </dl>
             <button type="button" onClick={deleteAccount} className="mt-4 text-xs font-semibold text-rose-700 hover:underline">Delete my account…</button>
           </Section>
+
+          <PrivacyRequests card={`${card} p-5`} notify={setToast} />
         </aside>
       </div>
 

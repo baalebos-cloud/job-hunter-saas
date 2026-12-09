@@ -35,6 +35,7 @@ import StaffInvite from './components/team/StaffInvite'
 import AboutPage from './components/site/AboutPage'
 import ContactPage from './components/site/ContactPage'
 import LegalPage from './components/site/LegalPage'
+import { PrivacyDownload, PrivacyRequestForm, PrivacyVerify } from './components/site/PrivacyRequestPage'
 import LandingPage from './components/site/LandingPage'
 import PublicPage from './components/site/PublicPage'
 // Studio (and pdf-lib) load only when the Studio is opened.
@@ -88,7 +89,7 @@ function RequireRole({ role, children }) {
   )
 
   const GOVERNANCE = ['metrics:read', 'audit:read', 'users:read', 'reports:read']
-  const CONSOLE = ['admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read', 'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'finance:read']
+  const CONSOLE = ['admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read', 'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'finance:read']
   const hasAccess = role === 'admin' ? (profile?.is_admin || (profile?.permissions || []).some(p => CONSOLE.includes(p)))
     : role === 'governance' ? (profile?.permissions || []).some(p => GOVERNANCE.includes(p))
     : (profile?.is_admin || profile?.is_hr)
@@ -442,6 +443,9 @@ function App() {
         <Route path="/about"           element={<AboutPage />} />
         <Route path="/contact"         element={<ContactPage />} />
         <Route path="/legal/:slug"     element={<LegalPage />} />
+        <Route path="/privacy/request"  element={<PrivacyRequestForm />} />
+        <Route path="/privacy/verify"   element={<PrivacyVerify />} />
+        <Route path="/privacy/download" element={<PrivacyDownload />} />
         <Route path="/hr/login"        element={<HRLogin />} />
         <Route path="/hr/signup"       element={<HRSignup />} />
         <Route path="/hr/join"         element={<HRJoin />} />

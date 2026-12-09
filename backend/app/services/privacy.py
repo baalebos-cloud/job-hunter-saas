@@ -123,6 +123,36 @@ def export_user_data(db, user) -> dict:
     }
 
 
+class PlanCancelError(RuntimeError):
+    """A paid plan could not be cancelled in Stripe, so the account was not erased."""
+
+
+def cancel_paid_plan(db, user) -> dict | None:
+    """Cancel the person's Stripe subscription before their account is erased, so they are
+    never charged for an account that no longer exists. No refund is issued here; the
+    cancellation is recorded so Finance can act under the published refund policy.
+    Returns what was cancelled, or None when there was no paid plan."""
+    from backend.app.models.subscription import Subscription
+    sub = db.query(Subscription).filter(Subscription.user_id == user.id).first()
+    if not sub or not sub.stripe_sub_id or sub.status not in ('active', 'past_due') or (sub.plan or 'free') == 'free':
+        return None
+    import stripe
+    if not stripe.api_key:
+        raise PlanCancelError('This account has a paid plan, and Stripe is not configured, so the plan cannot be '
+                              'cancelled. Nothing was deleted. Cancel the plan in Stripe, then try again.')
+    try:
+        stripe.Subscription.cancel(sub.stripe_sub_id)
+    except Exception as exc:  # noqa: BLE001
+        if getattr(exc, 'code', None) != 'resource_missing':   # already gone in Stripe is fine
+            logger.warning('erasure_plan_cancel_failed error_type=%s', type(exc).__name__)
+            raise PlanCancelError('The paid plan could not be cancelled in Stripe, so nothing was deleted. '
+                                  'Try again in a few minutes.') from exc
+    plan = sub.plan
+    sub.status, sub.plan = 'cancelled', 'free'
+    db.commit()
+    return {'plan': plan}
+
+
 def erase_user(db, user, requested_by: str = 'self') -> dict:
     """Delete or anonymise every record of ``user`` in one transaction, then
     delete stored objects. A tombstone (no personal data) proves the erasure
@@ -191,8 +221,11 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
         for column in (LDV.edited_by, LDV.submitted_by, LDV.approved_by, LDV.published_by):
             db.query(LDV).filter(column == user.id).update({column: None}, synchronize_session=False)
         from backend.app.models.compliance import ComplianceChange, ComplianceItem, FeatureSignoff
+        from backend.app.models.privacy_request import PrivacyRequest, PrivacyRequestEvent
         for model, column in ((ComplianceItem, ComplianceItem.owner_id), (ComplianceItem, ComplianceItem.created_by),
-                              (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by)):
+                              (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by),
+                              (PrivacyRequest, PrivacyRequest.user_id), (PrivacyRequest, PrivacyRequest.owner_id),
+                              (PrivacyRequest, PrivacyRequest.created_by), (PrivacyRequestEvent, PrivacyRequestEvent.user_id)):
             db.query(model).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,

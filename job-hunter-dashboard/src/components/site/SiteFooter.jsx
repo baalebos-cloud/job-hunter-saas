@@ -10,7 +10,7 @@ const COLUMNS = [
   ['Employers', [['Post a job', '/hr/signup'], ['Employer sign in', '/hr/login']]],
   ['Company', [['About', '/about'], ['Contact', '/contact'], ['Help centre', '/help'], ['Referral programme', '/referral']]],
   ['Legal', [['Terms & Conditions', '/legal/terms'], ['Privacy Policy', '/legal/privacy'], ['Cookie Policy', '/legal/cookies'],
-    ['Refund Policy', '/legal/refunds'], ['Acceptable Use', '/legal/acceptable-use']]],
+    ['Refund Policy', '/legal/refunds'], ['Acceptable Use', '/legal/acceptable-use'], ['Your data requests', '/privacy/request']]],
 ];
 
 export default function SiteFooter() {
