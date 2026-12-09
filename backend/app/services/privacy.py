@@ -7,7 +7,7 @@ import logging
 import os
 from datetime import datetime, timedelta
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 logger = logging.getLogger(__name__)
 SECRET_USER_FIELDS = {'hashed_password', 'verification_token', 'reset_token', 'reset_token_expires', 'token_version'}
@@ -67,6 +67,22 @@ def _ai_interview_export(db, user):
              'completed_at': r.completed_at.isoformat() if r.completed_at else None} for r in rows]
 
 
+def _ambassador_export(db, user) -> dict:
+    """Campus ambassador records: applications (matched by email), the ambassadorship, training and rewards."""
+    from backend.app.models import ambassador as am
+    amb = db.query(am.Ambassador).filter(am.Ambassador.user_id == user.id).first()
+    return {
+        'applications': [{k: v for k, v in _row(a).items() if k not in ('reviewed_by', 'review_note')}
+                         for a in db.query(am.AmbassadorApplication).filter(
+                             func.lower(am.AmbassadorApplication.email) == user.email.lower())],
+        'ambassadorship': ({k: v for k, v in _row(amb).items() if k != 'approved_by'} if amb else None),
+        'training': [{'module_id': c.module_id, 'completed_on': c.completed_on.isoformat()}
+                     for c in db.query(am.TrainingCompletion).filter_by(ambassador_id=amb.id)] if amb else [],
+        'rewards': [{'description': r.description, 'issued_on': r.issued_on.isoformat()}
+                    for r in db.query(am.AmbassadorReward).filter_by(ambassador_id=amb.id)] if amb else [],
+    }
+
+
 def export_user_data(db, user) -> dict:
     """Machine-readable copy of everything held about ``user``."""
     from backend.app.models.application import Application
@@ -110,6 +126,7 @@ def export_user_data(db, user) -> dict:
         'referrals': [_row(r) for r in db.query(Referral).filter(or_(Referral.referrer_id == user.id,
                                                                      Referral.referred_user_id == user.id))],
         'notifications': [_row(e) for e in db.query(AutomationEvent).filter(AutomationEvent.recipient_id == user.id)],
+        'ambassador': _ambassador_export(db, user),
         'team': _team_export(db, user),
         'slack_support_requests': _slack_export(db, user),
         'active_sessions': [{'created_at': t.created_at.isoformat(), 'expires_at': t.expires_at.isoformat()}
@@ -225,6 +242,15 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
         from backend.app.models.legal_matter import LegalMatter, LegalMatterEvent, LegalMatterFile
         from backend.app.models.marketing import MarketingCampaign as MC, MarketingFeature as MF, MarketingPost as MP
         from backend.app.models import community as cm
+        from backend.app.models import ambassador as am
+        # The person's own ambassador records and applications go; staff ids on others are cleared below.
+        own_amb = db.query(am.Ambassador.id).filter(am.Ambassador.user_id == user.id)
+        db.query(am.TrainingCompletion).filter(am.TrainingCompletion.ambassador_id.in_(own_amb.scalar_subquery())).delete(synchronize_session=False)
+        db.query(am.AmbassadorReward).filter(am.AmbassadorReward.ambassador_id.in_(own_amb.scalar_subquery())).delete(synchronize_session=False)
+        db.query(Referral).filter(Referral.ambassador_id.in_(own_amb.scalar_subquery())).update({Referral.ambassador_id: None}, synchronize_session=False)
+        counts['ambassador'] = db.query(am.Ambassador).filter(am.Ambassador.user_id == user.id).delete(synchronize_session=False)
+        counts['ambassador_applications'] = db.query(am.AmbassadorApplication).filter(
+            func.lower(am.AmbassadorApplication.email) == user.email.lower()).delete(synchronize_session=False)
         for model, column in ((ComplianceItem, ComplianceItem.owner_id), (ComplianceItem, ComplianceItem.created_by),
                               (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by),
                               (PrivacyRequest, PrivacyRequest.user_id), (PrivacyRequest, PrivacyRequest.owner_id),
@@ -238,7 +264,14 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
                               (cm.CommunityActivity, cm.CommunityActivity.created_by),
                               (cm.CommunityGuideline, cm.CommunityGuideline.edited_by),
                               (cm.CommunityGuideline, cm.CommunityGuideline.approved_by),
-                              (cm.CommunityContact, cm.CommunityContact.created_by)):
+                              (cm.CommunityContact, cm.CommunityContact.created_by),
+                              (am.AmbassadorApplication, am.AmbassadorApplication.reviewed_by),
+                              (am.Ambassador, am.Ambassador.approved_by),
+                              (am.TrainingModule, am.TrainingModule.created_by),
+                              (am.TrainingCompletion, am.TrainingCompletion.recorded_by),
+                              (am.AmbassadorTerm, am.AmbassadorTerm.created_by),
+                              (am.RewardTier, am.RewardTier.created_by),
+                              (am.AmbassadorReward, am.AmbassadorReward.issued_by)):
             db.query(model).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,

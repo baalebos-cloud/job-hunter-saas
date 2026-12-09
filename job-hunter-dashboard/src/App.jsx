@@ -36,6 +36,7 @@ import AboutPage from './components/site/AboutPage'
 import ContactPage from './components/site/ContactPage'
 import LegalPage from './components/site/LegalPage'
 import { PrivacyDownload, PrivacyRequestForm, PrivacyVerify } from './components/site/PrivacyRequestPage'
+import AmbassadorApplyPage from './components/site/AmbassadorApplyPage'
 import LandingPage from './components/site/LandingPage'
 import PublicPage from './components/site/PublicPage'
 // Studio (and pdf-lib) load only when the Studio is opened.
@@ -444,6 +445,7 @@ function App() {
         <Route path="/contact"         element={<ContactPage />} />
         <Route path="/legal/:slug"     element={<LegalPage />} />
         <Route path="/privacy/request"  element={<PrivacyRequestForm />} />
+        <Route path="/ambassadors"      element={<AmbassadorApplyPage />} />
         <Route path="/privacy/verify"   element={<PrivacyVerify />} />
         <Route path="/privacy/download" element={<PrivacyDownload />} />
         <Route path="/hr/login"        element={<HRLogin />} />

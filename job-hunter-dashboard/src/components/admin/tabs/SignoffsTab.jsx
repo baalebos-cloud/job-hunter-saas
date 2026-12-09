@@ -1,8 +1,8 @@
 /* eslint-disable react/prop-types -- the project does not use the prop-types package */
 // Feature sign-offs (compliance:read; deciding needs features:signoff). A gated feature stays
-// off for every company until General Counsel or the Compliance Officer approves it. If the
-// approval is withdrawn, nothing new can start, work under way can finish, and the Admins of
-// companies that had it on are emailed.
+// off until General Counsel or the Compliance Officer approves it. What approving and withdrawing
+// do for each feature comes from the server (feature.text), e.g. written AI interviews for
+// companies, or the public campus ambassador application page.
 import { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, Ban, History, ShieldQuestion, Undo2 } from 'lucide-react';
 import { adminGet, adminPost, message } from '../adminApi';
@@ -28,25 +28,24 @@ function Feature({ feature, items, canDecide, onDone, confirm }) {
       const res = await adminPost(`/console/compliance/signoffs/${feature.feature}/${action}`,
         { note: note.trim() || null, item_ids: action === 'withdraw' ? [] : linked });
       setNote(''); setLinked([]);
-      onDone(res, { approve: 'Feature approved. Companies can now turn it on.', reject: 'Feature rejected. It stays off.',
-        withdraw: 'Approval withdrawn. Nothing new can be sent; the Admins of companies using it were emailed.' }[action]);
+      onDone(res, { approve: feature.text.approved, reject: 'Feature rejected. It stays off.', withdraw: feature.text.withdrawn }[action]);
     } catch (err) { setError(message(err, 'The decision could not be saved.')); }
     finally { setBusy(''); }
   };
   const withdraw = () => confirm({
     title: `Withdraw approval for ${feature.label}?`,
-    body: `No company can send new interviews after this. Interviews already sent can still be finished. ${feature.companies_turned_on} compan${feature.companies_turned_on === 1 ? 'y has' : 'ies have'} it turned on; their Admins will be emailed.`,
+    body: feature.text.withdraw,
     confirmLabel: 'Withdraw approval', tone: 'red', onConfirm: () => act('withdraw'),
   });
 
   return (
     <section className={card} aria-label={feature.label}>
       <SectionHeader title={feature.label}
-        subtitle={`${feature.companies_turned_on} compan${feature.companies_turned_on === 1 ? 'y has' : 'ies have'} turned it on.`}>
+        subtitle={feature.usage}>
         <Chip tone={tone}>{label}</Chip>
       </SectionHeader>
       <div className="px-5 pb-5 space-y-4">
-        {!approved && <p className="text-sm text-slate-600">Until it is approved, company Admins see the switch greyed out with “Waiting for Baalebos legal review”, and the server refuses it.</p>}
+        {!approved && <p className="text-sm text-slate-600">{feature.text.pending}</p>}
         {canDecide ? (
           <div className="rounded-xl border border-slate-200 p-4 space-y-3">
             <div>
@@ -54,7 +53,7 @@ function Feature({ feature, items, canDecide, onDone, confirm }) {
                 Notes {approved ? '(required to withdraw)' : '(required to reject)'}</label>
               <textarea id={`note-${feature.feature}`} rows={3} value={note} onChange={e => setNote(e.target.value)} maxLength={1000}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                placeholder="What was checked and why you decided this. Kept in the history; not shown to companies." />
+                placeholder="What was checked and why you decided this. Kept in the history; not shown outside the Legal team." />
             </div>
             {!approved && (
               <div>
@@ -107,7 +106,7 @@ export default function SignoffsTab({ notify, confirm }) {
   if (!data) return <Spinner />;
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">Features listed here need a Baalebos legal sign-off before any company can turn them on.</p>
+      <p className="text-sm text-slate-600">Features listed here stay off until Baalebos Legal signs them off.</p>
       {data.features.map(f => (
         <Feature key={f.feature} feature={f} items={data.items} canDecide={data.can_decide} confirm={confirm}
           onDone={(res, text) => { setData(res); notify?.(text); }} />))}

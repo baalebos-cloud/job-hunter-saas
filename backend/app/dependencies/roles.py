@@ -51,12 +51,14 @@ PERMISSIONS = {
     'community:read': 'Community: communities, member counts, activities, guidelines and their results (no personal data)',
     'community:manage': 'Community: add communities, record member counts, plan activities and draft guidelines',
     'community:contacts': 'Community: the relationship log of moderators and key members (contains personal data)',
+    'ambassadors:read': 'Ambassadors: targets, progress, leaderboard and rewards, without names (no personal data)',
+    'ambassadors:manage': 'Ambassadors: review applications, record training, set terms and tiers, record rewards (contains personal data)',
 }
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
                        'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'matters:read', 'finance:read',
-                       'marketing:read', 'community:read')
+                       'marketing:read', 'community:read', 'ambassadors:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
@@ -77,17 +79,18 @@ DEFAULT_MATRIX = {
     'head_of_marketing': ('Head of Marketing: runs the Marketing department and approves campaigns and feature wording',
                           ['marketing:read', 'marketing:manage', 'marketing:approve', 'analytics:read', 'growth:read',
                            'campaigns:read', 'content:read', 'reports:read', 'community:read', 'community:manage',
-                           'community:contacts']),
+                           'community:contacts', 'ambassadors:read', 'ambassadors:manage']),
     'marketing_manager': ('Marketing: campaigns, the content calendar and feature promotion (no personal data)',
                           ['marketing:read', 'marketing:manage', 'analytics:read', 'campaigns:read', 'content:read',
-                           'community:read']),
+                           'community:read', 'ambassadors:read']),
     'community_manager': ('Marketing: online communities, engagement activities, guidelines and the relationship log',
                           ['marketing:read', 'content:read', 'community:read', 'community:manage', 'community:contacts']),
-    'ambassador_lead': ('Marketing: the campus ambassador programme', ['marketing:read', 'campaigns:read']),
+    'ambassador_lead': ('Marketing: the campus ambassador programme (applications, training, targets and rewards)',
+                        ['marketing:read', 'campaigns:read', 'ambassadors:read', 'ambassadors:manage']),
     'partnerships_manager': ('Marketing: partnerships and collaborations', ['marketing:read', 'campaigns:read']),
     'growth_analyst': ('Marketing: registrations, campaign results and growth reports, read only (no personal data)',
                        ['marketing:read', 'analytics:read', 'growth:read', 'campaigns:read', 'reports:read',
-                        'community:read']),
+                        'community:read', 'ambassadors:read']),
     'general_counsel': ('Head of Legal: approves and publishes legal documents',
                         ['legal:read', 'legal:manage', 'legal:approve', 'legal:publish', 'privacy:manage',
                          'audit:read', 'users:read', 'compliance:read', 'compliance:manage', 'features:signoff',

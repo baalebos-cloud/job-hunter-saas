@@ -37,6 +37,7 @@ from backend.app.routes import privacy_console as privacy_console_router
 from backend.app.routes import legal_matters as legal_matters_router
 from backend.app.routes import marketing as marketing_router
 from backend.app.routes import community as community_router
+from backend.app.routes import ambassadors as ambassadors_router
 from backend.app.routes import legal_summary as legal_summary_router
 from backend.app.routes import support as support_router
 from backend.app.routes import team as team_router
@@ -336,6 +337,8 @@ app.include_router(legal_matters_router.router, prefix="/api/v1/console/matters"
 app.include_router(legal_summary_router.router, prefix="/api/v1/console/legal-summary", tags=["Legal summary"])
 app.include_router(marketing_router.router, prefix="/api/v1/console/marketing", tags=["Marketing"])
 app.include_router(community_router.router, prefix="/api/v1/console/community", tags=["Community"])
+app.include_router(ambassadors_router.router, prefix="/api/v1/console/ambassadors", tags=["Ambassadors"])
+app.include_router(ambassadors_router.public_router, prefix="/api/v1/ambassadors", tags=["Ambassadors"])
 app.include_router(marketing_router.go_router, prefix="/api/v1/go", tags=["Marketing links"])
 app.include_router(governance_router.router, prefix="/api/v1/governance", tags=["Governance"])
 app.include_router(support_router.router, prefix="/api/v1/support", tags=["Support"])
