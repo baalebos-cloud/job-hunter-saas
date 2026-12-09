@@ -502,4 +502,7 @@ def purge(db: Session, now=None) -> dict:
         PrivacyRequest.export_token_hash.isnot(None), PrivacyRequest.export_expires_at < now).update(
         {PrivacyRequest.export_token_hash: None}, synchronize_session=False)
     db.commit()
+    if closed or unverified:
+        from backend.app.services.audit import record_event
+        record_event('privacy.requests_purged', details={'closed': closed, 'unverified': unverified})
     return {'closed': closed, 'unverified': unverified, 'expired_links': expired}

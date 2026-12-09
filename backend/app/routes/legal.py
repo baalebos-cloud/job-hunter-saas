@@ -123,6 +123,7 @@ def console_save(slug: str, body: DraftIn, request: Request, db: Session = Depen
         db.rollback()
         raise HTTPException(422, str(exc)) from exc
     db.commit()
+    record_event('legal.draft_saved', actor=user, trace_id=_trace(request), details={'document': slug})
     return _view(db, slug, user)
 
 
