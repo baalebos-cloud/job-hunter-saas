@@ -6,13 +6,16 @@ os.environ['SECRET_KEY'] = 'test-key-only-not-for-production'
 os.environ['ENVIRONMENT'] = 'test'
 os.environ.setdefault('ADMIN_2FA_REQUIRED', 'false')   # enforced in test_admin_console.py
 
-import pytest
+import pytest  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _isolate_audit_buffer():
-    """Start every test with an empty audit buffer so request rows queued by an
-    earlier test are never written into this test's database."""
+def _drain_audit_queue():
+    """Write any audit rows queued by the previous test before this one starts.
+
+    The audit writer is a background thread shared by every test. Without this,
+    rows from an earlier test could land in the next test's database.
+    """
     from backend.app.services import audit
-    audit.discard_pending()
+    audit.flush()
     yield

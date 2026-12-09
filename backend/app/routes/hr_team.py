@@ -20,6 +20,7 @@ from backend.app.models.company import (INVITE_DAYS, JOB_ROLES, MAX_MEMBERS, ROL
                                         JobTeamMember)
 from backend.app.models.user import User
 from backend.app.services.account_integrity import canonical_email, is_disposable
+from backend.app.services import compliance
 from backend.app.services.audit import record_event
 from backend.app.services.auth_service import hash_password, hash_token, new_opaque_token, verify_password
 from backend.app.services.workspace import Member, job_for, member_for, require_permission
@@ -121,13 +122,15 @@ works once and expires in {INVITE_DAYS} days. If you weren’t expecting it, you
 # ── Workspace ────────────────────────────────────────────────────────────────
 
 @router.get('/workspace')
-def workspace(member: Member = Depends(member_for)):
+def workspace(member: Member = Depends(member_for), db: Session = Depends(get_db)):
     """Who I am in my company: used by the portal to show only what my role can do."""
     return {'company': {'id': member.company.id, 'name': member.company.name},
             'role': member.role, 'role_label': ROLE_LABELS.get(member.role, member.role),
             'permissions': {p: member.can(p) for p in ('manage_team', 'post_jobs', 'all_jobs', 'move_candidates', 'make_offers', 'approve_offers')},
             'offer_approval_required': bool(member.company.offer_approval_required),
-            'ai_interviews_enabled': bool(member.company.ai_interviews_enabled)}
+            'ai_interviews_enabled': bool(member.company.ai_interviews_enabled),
+            # Baalebos legal sign-off; until it is given the company switch stays off (services/compliance.py).
+            'ai_interviews_legal_approved': compliance.feature_approved(db, 'ai_interviews')}
 
 
 @router.get('/team')

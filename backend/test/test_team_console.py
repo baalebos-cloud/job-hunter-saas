@@ -295,7 +295,7 @@ def invite(client, db, monkeypatch, role='legal_counsel', email=NOBODY):
 def test_legal_counsel_role_reaches_only_legal_privacy_and_audit(ctx):
     client, _ = ctx
     matrix = client.get('/api/v1/rbac/matrix', headers=auth(OWNER)).json()['roles']
-    assert set(matrix['legal_counsel']['permissions']) == {'legal:read', 'legal:manage', 'privacy:manage', 'audit:read', 'users:read'}
+    assert set(matrix['legal_counsel']['permissions']) == {'legal:read', 'legal:manage', 'privacy:manage', 'audit:read', 'users:read', 'compliance:read'}
     assert 'legal:publish' not in matrix['legal_counsel']['permissions']             # drafts go to General Counsel
     assert 'legal:manage' in matrix['super_admin']['permissions']
 

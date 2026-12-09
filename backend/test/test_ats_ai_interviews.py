@@ -8,6 +8,7 @@ import pytest
 from backend.app.models.ai_interview import AiInterview
 from backend.app.models.application import Application
 from backend.app.models.company import Company
+from backend.app.models.compliance import FeatureSignoff
 from backend.app.services import ai_interviews as ai
 from backend.app.services import reports
 from backend.test.test_application_forms import HR, post_job
@@ -66,6 +67,9 @@ def setup(client, db, mail):
     ivr = teammate(db, IVR, 'interviewer', 'Ivy Reviewer')
     hm = teammate(db, HM, 'hiring_manager', 'Hal Manager')
     from backend.app.models.user import User
+    # Baalebos legal has signed the feature off (see test_legal_signoff_gates_the_feature for the gate itself).
+    db.add(FeatureSignoff(feature='ai_interviews', decision='approved', item_ids=[]))
+    db.commit()
     return {'job_id': job_id, 'app': app, 'stage': stage, 'ivr': ivr, 'hm': hm,
             'hr_id': db.query(User).filter_by(email=HR).one().id}
 
@@ -272,3 +276,34 @@ def test_sending_locks_the_applicant_row(client, db, mail, monkeypatch, setup):
     assert [Application] in locked
     assert send(client, setup).status_code == 409                        # the second send sees the first
     assert db.query(AiInterview).count() == 1
+
+
+def test_legal_signoff_gates_the_feature(client, db, mail, model, setup):
+    db.query(FeatureSignoff).delete()
+    db.commit()
+    ws = client.get('/api/v1/hr/workspace', headers=headers(HR)).json()
+    assert ws['ai_interviews_legal_approved'] is False
+    res = client.put('/api/v1/hr/company/ai-interview-settings', headers=headers(HR), json={'enabled': True})
+    assert res.status_code == 409 and 'legal review' in res.json()['detail']
+    assert db.query(Company).one().ai_interviews_enabled is False
+    # Turning it off is always allowed.
+    assert client.put('/api/v1/hr/company/ai-interview-settings', headers=headers(HR),
+                      json={'enabled': False}).status_code == 200
+
+    db.add(FeatureSignoff(feature='ai_interviews', decision='approved', item_ids=[]))
+    db.commit()
+    enable(client)
+    assert save_setup(client, setup).status_code == 200
+    assert send(client, setup).status_code == 201
+    iid = db.query(AiInterview).one().id
+
+    # Approval withdrawn: nothing new can be sent, but the candidate can still finish.
+    db.add(FeatureSignoff(feature='ai_interviews', decision='withdrawn', note='Pending EU AI Act review', item_ids=[]))
+    db.commit()
+    listing = client.get(f"/api/v1/hr/applications/{setup['app'].id}/ai-interviews", headers=headers(HR)).json()
+    assert listing['legal_approved'] is False and listing['can_send'] is False
+    assert save_setup(client, setup).status_code == 409
+    model['replies'] = []
+    step = client.post(f'/api/v1/dashboard/ai-interviews/{iid}/start', headers=headers(), json={'consent': True})
+    assert step.status_code == 200, step.text
+    assert step.json()['step']['number'] == 1

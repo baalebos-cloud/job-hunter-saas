@@ -36,6 +36,7 @@ ROLE_GUIDE = {
         'summary': 'You lead Legal at Baalebos: you approve and publish the legal documents.',
         'can': ['Legal: review, approve and publish every legal document, or schedule it',
                 'Legal: write drafts (a second person approves anything you write)',
+                'Compliance: keep the compliance register and approve the legal sign-off features need',
                 'Data-protection requests: export or erase a person\'s data', 'Read the audit trail',
                 'Look up user accounts (read only)'],
     },
@@ -43,6 +44,7 @@ ROLE_GUIDE = {
         'label': 'Legal counsel', 'where': '/admin', 'place': 'Team console',
         'summary': 'You look after Baalebos legal documents and data-protection requests.',
         'can': ['Legal: edit the legal documents and submit them to General Counsel for approval',
+                'Compliance: read the compliance register and feature sign-offs',
                 'Data-protection requests: export or erase a person\'s data', 'Read the audit trail',
                 'Look up user accounts (read only)'],
     },
@@ -51,13 +53,15 @@ ROLE_GUIDE = {
         'summary': 'You look after privacy at Baalebos: data-protection requests and the privacy documents.',
         'can': ['Legal: edit documents and submit them for approval',
                 'Legal: publish the Privacy, Cookie, AI Use and Data Processing documents once General Counsel '
-                'has approved them', 'Data-protection requests: export or erase a person\'s data',
+                'has approved them', 'Compliance: keep the compliance register',
+                'Data-protection requests: export or erase a person\'s data',
                 'Read the audit trail', 'Look up user accounts (read only)'],
     },
     'legal_viewer': {
         'label': 'Legal viewer', 'where': '/admin', 'place': 'Team console',
         'summary': 'Read-only access to the Baalebos legal documents, for audits and outside counsel.',
-        'can': ['Legal: read every document, draft and published version, with its history'],
+        'can': ['Legal: read every document, draft and published version, with its history',
+                'Compliance: read the compliance register and feature sign-offs'],
     },
     'finance_manager': {
         'label': 'Finance manager', 'where': '/admin', 'place': 'Team console',
@@ -84,9 +88,10 @@ ROLE_GUIDE = {
     },
     'compliance_officer': {
         'label': 'Compliance officer', 'where': '/governance', 'place': 'Security & governance',
-        'summary': 'Compliance evidence and regulatory tracking.',
-        'can': ['Audit trail and exports', 'Reports', 'Legal documents and their history (read only, in the Team '
-                'console)', 'View user accounts and roles'],
+        'summary': 'Compliance evidence, regulatory tracking and feature sign-offs.',
+        'can': ['Audit trail and exports', 'Reports',
+                'Compliance register and feature sign-offs (in the Team console)',
+                'Legal documents and their history (read only, in the Team console)', 'View user accounts and roles'],
     },
     'viewer': {
         'label': 'Viewer', 'where': '/governance', 'place': 'Security & governance',

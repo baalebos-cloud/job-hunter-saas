@@ -385,9 +385,12 @@ def run_tick(db, now=None):
     except Exception:  # noqa: BLE001 - legal publishing must not stop the tick
         db.rollback()
         went_live, legal_notices = [], 0
+    from backend.app.services import compliance
+    compliance_reminders = compliance.send_reminders(db, now)
     return {"queued_job_digests": queued, **result, "decline_emails_sent": declines, "offers_expired": len(expired),
             "ai_interview_reminders": len(reminders), "ai_interviews_expired": len(ai_expired),
-            "legal_published": len(went_live), "legal_notices_sent": legal_notices}
+            "legal_published": len(went_live), "legal_notices_sent": legal_notices,
+            "compliance_reminders_sent": compliance_reminders}
 
 
 def _job_alert_status(db):

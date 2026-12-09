@@ -331,7 +331,7 @@ export default function HRPortal() {
         <div className="space-y-6">
           <CompanyPanel company={company} onChange={setCompany} onNotice={setNotice} />
           <OfferSettings initial={workspace?.offer_approval_required} onNotice={setNotice} />
-          {can('manage_team') && <AiInterviewSettings initial={workspace?.ai_interviews_enabled} onNotice={setNotice}
+          {can('manage_team') && <AiInterviewSettings initial={workspace?.ai_interviews_enabled} legalApproved={workspace?.ai_interviews_legal_approved !== false} onNotice={setNotice}
             onChange={enabled => setWorkspace(w => ({ ...w, ai_interviews_enabled: enabled }))} />}
         </div>
       )}
@@ -547,7 +547,7 @@ export default function HRPortal() {
                           {can('post_jobs') && <button onClick={() => setEditJob(job)} className={actionCls}><Pencil size={15} />Edit</button>}
                           <button onClick={() => setPlanJob(job)} className={actionCls}><ListOrdered size={16} />Interview plan</button>
                           {can('post_jobs') && <button onClick={() => setHiringTeamJob(job)} className={actionCls}><UsersRound size={16} />Hiring team</button>}
-                          {!job.url && can('post_jobs') && workspace?.ai_interviews_enabled && (
+                          {!job.url && can('post_jobs') && workspace?.ai_interviews_enabled && workspace?.ai_interviews_legal_approved !== false && (
                             <button onClick={() => setAiJob(job)} className={actionCls}><Bot size={16} />AI interview</button>)}
                           {!job.url && can('post_jobs') && (
                             <button onClick={() => setFormEditor({ job, value: job.application_form || defaultApplicationForm(), saving: false, error: '' })} className={actionCls}>
@@ -575,7 +575,7 @@ export default function HRPortal() {
           <button onClick={() => setTab('my-jobs')} className="mt-4 text-sm font-medium text-emerald-700 hover:text-emerald-800">Go to job postings →</button>
         </div>
       ) : (
-        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} canOffer={can('make_offers')} aiEnabled={Boolean(workspace?.ai_interviews_enabled)} company={dashboard?.company}
+        <ApplicantsPanel job={selectedJobInfo} applications={applications} canMove={can('move_candidates')} canOffer={can('make_offers')} aiEnabled={Boolean(workspace?.ai_interviews_enabled && workspace?.ai_interviews_legal_approved !== false)} company={dashboard?.company}
           onBack={() => setTab('my-jobs')} onReload={() => loadApplications(selectedJob)} onNotice={setNotice}
           viewResume={viewResume} loadingResume={loadingResume} resumeError={resumeError} />
       ))}
