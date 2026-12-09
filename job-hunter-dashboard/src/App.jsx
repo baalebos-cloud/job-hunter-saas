@@ -36,6 +36,7 @@ import AboutPage from './components/site/AboutPage'
 import ContactPage from './components/site/ContactPage'
 import LegalPage from './components/site/LegalPage'
 import LandingPage from './components/site/LandingPage'
+import PublicPage from './components/site/PublicPage'
 // Studio (and pdf-lib) load only when the Studio is opened.
 const StudioPage = lazy(() => import('./studio/ui/StudioPage'))
 import { captureFirstTouch, captureVisitSource } from './lib/attribution'
@@ -45,6 +46,15 @@ import ApiDocs from './components/developers/ApiDocs'
 import BrandingSettings from './components/branding/BrandingSettings'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
+
+// ── Open pages (pricing, help, API docs) ───────────────────────────────────────
+// Members see them inside the portal; logged-out visitors get the public site
+// shell instead of a sidebar full of sign-in-only links.
+function MemberOrPublic({ padded = false, children }) {
+  const token = (() => { try { return localStorage.getItem('token') } catch { return null } })()
+  if (token) return <DashboardLayout>{children}</DashboardLayout>
+  return <PublicPage>{padded ? <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10">{children}</div> : children}</PublicPage>
+}
 
 // ── Auth guard — redirect to login if no token ────────────────────────────────
 function RequireAuth({ children }) {
@@ -472,15 +482,9 @@ function App() {
         <Route path="/settings" element={
           <RequireAuth><DashboardLayout><SettingsPage /></DashboardLayout></RequireAuth>
         } />
-        <Route path="/developers" element={
-          <DashboardLayout><ApiDocs /></DashboardLayout>
-        } />
-        <Route path="/help" element={
-          <DashboardLayout><HelpPage /></DashboardLayout>
-        } />
-        <Route path="/pricing" element={
-          <DashboardLayout><PricingPage /></DashboardLayout>
-        } />
+        <Route path="/developers" element={<MemberOrPublic padded><ApiDocs /></MemberOrPublic>} />
+        <Route path="/help" element={<MemberOrPublic padded><HelpPage /></MemberOrPublic>} />
+        <Route path="/pricing" element={<MemberOrPublic><PricingPage /></MemberOrPublic>} />
         <Route path="/admin" element={
           <RequireRole role="admin"><DashboardLayout><AdminDashboard /></DashboardLayout></RequireRole>
         } />

@@ -5,7 +5,7 @@ import SiteFooter from './SiteFooter';
 export default function PublicPage({ children }) {
   const signedIn = (() => { try { return !!localStorage.getItem('token'); } catch { return false; } })();
   return (
-    <div className="min-h-screen flex flex-col bg-[#fbfaf7] text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
+    <div className="site-shell min-h-screen flex flex-col bg-[#fbfaf7] text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
       <header className="border-b border-slate-200 bg-[#fbfaf7]/90 backdrop-blur sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center gap-6">
           <a href="/" className="text-xl font-extrabold tracking-tight">baalebos<span className="text-emerald-500">.</span></a>
