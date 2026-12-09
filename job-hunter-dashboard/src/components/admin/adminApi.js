@@ -7,6 +7,7 @@ const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}
 export const adminGet = (path, params) => axios.get(`${API}${path}`, { headers: headers(), params }).then(r => r.data);
 export const adminPost = (path, body = {}, config = {}) =>
   axios.post(`${API}${path}`, body, { headers: headers(), ...config }).then(r => r.data);
+export const adminPut = (path, body = {}) => axios.put(`${API}${path}`, body, { headers: headers() }).then(r => r.data);
 export const adminPatch = (path, body = {}) => axios.patch(`${API}${path}`, body, { headers: headers() }).then(r => r.data);
 export const adminDelete = (path) => axios.delete(`${API}${path}`, { headers: headers() }).then(r => r.data);
 

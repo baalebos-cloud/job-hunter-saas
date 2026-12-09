@@ -17,6 +17,7 @@ from backend.app.models.application import Application
 from backend.app.models.user import User
 from backend.app.routes.hr_interviews import _application
 from backend.app.services import ai_interviews as ai
+from backend.app.services import compliance
 from backend.app.services import screening
 from backend.app.services.audit import record_event
 from backend.app.services.job_plan import ensure_plan
@@ -57,7 +58,16 @@ def _summarize(ai_id: int) -> None:
         db.close()
 
 
-def _require_enabled(member: Member) -> None:
+LEGAL_WAIT = 'Waiting for Baalebos legal review. Written AI interviews can be used once our legal team approves them.'
+
+
+def _legal_approved(db: Session) -> bool:
+    return compliance.feature_approved(db, 'ai_interviews')
+
+
+def _require_enabled(db: Session, member: Member) -> None:
+    if not _legal_approved(db):
+        raise HTTPException(409, LEGAL_WAIT)
     if not member.company.ai_interviews_enabled:
         raise HTTPException(400, 'Written AI interviews are off for your company. An Admin can turn them on in the Company tab.')
 
@@ -83,6 +93,8 @@ def _interview(db: Session, member: Member, ai_id: int):
 @router.put('/company/ai-interview-settings')
 def settings(body: SettingsBody, request: Request, db: Session = Depends(get_db),
              member: Member = Depends(require_permission('manage_team'))):
+    if body.enabled and not _legal_approved(db):     # turning it off is always allowed
+        raise HTTPException(409, LEGAL_WAIT)
     member.company.ai_interviews_enabled = body.enabled
     db.commit()
     record_event('ai_interview.settings', actor=member.user, trace_id=_trace(request), details={'enabled': body.enabled})
@@ -97,7 +109,8 @@ def get_setup(job_id: int, db: Session = Depends(get_db), member: Member = Depen
     stages = [{'id': s.id, 'name': s.name} for s in ensure_plan(db, job, member.company) if s.kind == 'interview']
     setup = ai.setup_of(job)
     skills = [s for s in (job.skills or []) if isinstance(s, str)][:ai.MAX_LOOK_FOR] if isinstance(job.skills, list) else []
-    return {'enabled': bool(member.company.ai_interviews_enabled), 'setup': setup, 'stages': stages,
+    return {'enabled': bool(member.company.ai_interviews_enabled), 'legal_approved': _legal_approved(db),
+            'setup': setup, 'stages': stages,
             'suggested_look_for': skills, 'can_edit': member.can('post_jobs'),
             'limits': {'min_questions': ai.MIN_QUESTIONS, 'max_questions': ai.MAX_QUESTIONS,
                        'max_look_for': ai.MAX_LOOK_FOR, 'deadline_days': list(ai.DEADLINE_DAYS)}}
@@ -106,7 +119,7 @@ def get_setup(job_id: int, db: Session = Depends(get_db), member: Member = Depen
 @router.put('/jobs/{job_id}/ai-interview')
 def save_setup(job_id: int, body: SetupBody, request: Request, db: Session = Depends(get_db),
                member: Member = Depends(require_permission('post_jobs'))):
-    _require_enabled(member)
+    _require_enabled(db, member)
     job = job_for(db, member, job_id)
     stage_ids = [s.id for s in ensure_plan(db, job, member.company) if s.kind == 'interview']
     try:
@@ -122,7 +135,7 @@ def save_setup(job_id: int, body: SetupBody, request: Request, db: Session = Dep
 @router.post('/jobs/{job_id}/ai-interview/suggest')
 def suggest(job_id: int, db: Session = Depends(get_db), member: Member = Depends(require_permission('post_jobs'))):
     """Draft questions from the job ad. Nothing is saved: a person edits and approves them."""
-    _require_enabled(member)
+    _require_enabled(db, member)
     job = job_for(db, member, job_id)
     if len((job.description or '').strip()) < 80:
         raise HTTPException(400, 'Add a fuller job description first; suggestions are drafted from it.')
@@ -137,7 +150,7 @@ def suggest(job_id: int, db: Session = Depends(get_db), member: Member = Depends
 @router.post('/applications/{application_id}/ai-interview', status_code=201)
 def send(application_id: int, request: Request, background: BackgroundTasks, db: Session = Depends(get_db),
          member: Member = Depends(require_permission('move_candidates'))):
-    _require_enabled(member)
+    _require_enabled(db, member)
     app, job = _application(db, member, application_id)
     # Lock the applicant's row so two teammates sending at once cannot both pass the
     # one-open-interview check: the second waits here, then sees the first interview.
@@ -211,8 +224,10 @@ def list_for_application(application_id: int, db: Session = Depends(get_db), mem
             .order_by(AiInterview.sent_at.desc()).all())
     users = _users(db, rows)
     has_open = any(ai.status_of(r) in ai.OPEN_STATUSES for r in rows)
+    legal = _legal_approved(db)
     return {'interviews': [ai.view(r, users) for r in rows], 'enabled': bool(member.company.ai_interviews_enabled),
+            'legal_approved': legal,
             'setup_ready': ai.setup_of(job) is not None,
-            'can_send': (member.can('move_candidates') and bool(member.company.ai_interviews_enabled)
+            'can_send': (member.can('move_candidates') and legal and bool(member.company.ai_interviews_enabled)
                          and ai.setup_of(job) is not None and not has_open
                          and app.status not in ('rejected', 'hired') and app.user_id is not None)}
