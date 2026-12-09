@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from backend.app.models.community import (Community, CommunityActivity, CommunityContact, CommunityGuideline,
@@ -294,8 +294,11 @@ def contacts(db: Session) -> list[dict]:
 
 def overview(db: Session, api_base: str, today: date) -> dict:
     communities = db.query(Community).order_by(Community.status, Community.name).all()
+    # Anything whose link still counts (planned or done) is always listed, however old, so its results
+    # and its Done/Cancel actions never disappear. Only cancelled activities drop off after 120 days.
     since = today - timedelta(days=120)
-    activities = (db.query(CommunityActivity).filter(CommunityActivity.starts_on >= since)
+    activities = (db.query(CommunityActivity)
+                  .filter(or_(CommunityActivity.status != 'cancelled', CommunityActivity.starts_on >= since))
                   .order_by(CommunityActivity.starts_on.desc(), CommunityActivity.id.desc()).all())
     codes = [c.code for c in communities] + [a.code for a in activities]
     counts = mk.results(db, codes)

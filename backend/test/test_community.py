@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from backend.app.database import Base, get_db
 from backend.app.main import app
-from backend.app.models.community import Community, CommunityContact, CommunityGuideline, CommunityMemberCount
+from backend.app.models.community import Community, CommunityActivity, CommunityContact, CommunityGuideline, CommunityMemberCount
 from backend.app.models.growth import GrowthCounter
 from backend.app.models.registry import import_all_models
 from backend.app.models.user import User
@@ -223,3 +223,20 @@ def test_erasing_staff_keeps_community_records(ctx):
     assert db.query(CommunityMemberCount).one().entered_by is None
     g = db.query(CommunityGuideline).one()
     assert g.edited_by is None and g.approved_by is None and g.status == 'in_force'
+
+
+def test_old_activities_stay_listed_while_their_link_counts(ctx):
+    """Codex finding on #113: an activity older than 120 days vanished from the overview while its link
+    still counted clicks and sign-ups, and an old planned one could no longer be closed."""
+    client, db, _ = ctx
+    old = (TODAY - timedelta(days=200)).isoformat()
+    for title in ('Old planned webinar', 'Old done meetup', 'Old cancelled AMA'):
+        client.post(f'{BASE}/activities', json={'kind': 'webinar', 'title': title, 'starts_on': old}, headers=auth(COMMUNITY))
+    ids = {a.title: a.id for a in db.query(CommunityActivity)}
+    client.post(f"{BASE}/activities/{ids['Old done meetup']}/done", json={'attendance': 12}, headers=auth(COMMUNITY))
+    client.post(f"{BASE}/activities/{ids['Old cancelled AMA']}/cancel", headers=auth(COMMUNITY))
+    client.get('/api/v1/go/old-done-meetup', headers=CHROME, follow_redirects=False)
+    listed = {a['title']: a for a in client.get(BASE, headers=auth(ANALYST)).json()['activities']}
+    assert set(listed) == {'Old planned webinar', 'Old done meetup'}
+    assert listed['Old done meetup']['results']['clicks'] == 1
+    assert client.post(f"{BASE}/activities/{ids['Old planned webinar']}/cancel", headers=auth(COMMUNITY)).status_code == 200
