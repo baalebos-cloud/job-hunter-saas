@@ -372,8 +372,22 @@ def run_tick(db, now=None):
     except Exception:  # noqa: BLE001 - interview reminders must not stop the tick
         db.rollback()
         reminders, ai_expired = [], []
+    from backend.app.services import legal_docs
+    try:
+        went_live = legal_docs.publish_due(db, now)
+        db.commit()
+        if went_live:
+            from backend.app.services.audit import record_event
+            for row in went_live:
+                record_event('legal.published', details={'document': row.slug, 'version': row.version,
+                                                         'scheduled': True, 'material': bool(row.material)})
+        legal_notices = legal_docs.send_notices(db, now)
+    except Exception:  # noqa: BLE001 - legal publishing must not stop the tick
+        db.rollback()
+        went_live, legal_notices = [], 0
     return {"queued_job_digests": queued, **result, "decline_emails_sent": declines, "offers_expired": len(expired),
-            "ai_interview_reminders": len(reminders), "ai_interviews_expired": len(ai_expired)}
+            "ai_interview_reminders": len(reminders), "ai_interviews_expired": len(ai_expired),
+            "legal_published": len(went_live), "legal_notices_sent": legal_notices}
 
 
 def _job_alert_status(db):

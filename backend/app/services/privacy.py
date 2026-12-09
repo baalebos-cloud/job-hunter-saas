@@ -185,6 +185,11 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
         # Vacancies stay for other candidates' applications; the link to the person goes.
         counts['jobs_detached'] = db.query(Job).filter(or_(Job.hr_user_id == user.id, Job.user_id == user.id)).update(
             {Job.hr_user_id: None, Job.user_id: None, Job.is_active: False}, synchronize_session=False)
+        from backend.app.models.legal import LegalDocumentVersion as LDV, LegalNoticeDismissal
+        counts['legal_notice_dismissals'] = db.query(LegalNoticeDismissal).filter(
+            LegalNoticeDismissal.user_id == user.id).delete(synchronize_session=False)
+        for column in (LDV.edited_by, LDV.submitted_by, LDV.approved_by, LDV.published_by):
+            db.query(LDV).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,
                                      pending_object_keys=object_keys or None)

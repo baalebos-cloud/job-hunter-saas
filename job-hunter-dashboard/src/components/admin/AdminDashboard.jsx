@@ -37,11 +37,12 @@ const TABS = [
   ['ops', 'Operations', Cpu, p => has(p, 'admin:access')],
   ['audit', 'Audit log', ScrollText, p => has(p, 'admin:access')],
   ['access', 'Access control', UserCog, p => has(p, 'users:manage_roles')],
-  ['legal', 'Legal', Scale, p => has(p, 'legal:manage')],
+  ['legal', 'Legal', Scale, p => has(p, 'legal:read', 'legal:manage')],
   ['finance', 'Finance', Wallet, p => has(p, 'finance:read')],
   ['team', 'My team', Contact, p => p.length > 0],
 ];
 const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
+  general_counsel: 'General Counsel', privacy_officer: 'Privacy & Data Protection Officer', legal_viewer: 'Legal viewer', compliance_officer: 'Compliance officer',
   finance_manager: 'Finance manager', finance_analyst: 'Finance analyst' };
 // One cheap call per first tab to learn whether two-step verification is still needed.
 const PROBE = { overview: '/console/analytics', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', finance: '/console/finance', team: '/console/team' };

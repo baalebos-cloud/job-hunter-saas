@@ -31,12 +31,33 @@ ROLE_GUIDE = {
         'can': ['Overview: product totals and trends', 'Campaigns: sign-ups by tagged link and partner card clicks',
                 'Content: job insights and ready-to-copy posts with tracked links'],
     },
+    'general_counsel': {
+        'label': 'General Counsel', 'where': '/admin', 'place': 'Team console',
+        'summary': 'You lead Legal at Baalebos: you approve and publish the legal documents.',
+        'can': ['Legal: review, approve and publish every legal document, or schedule it',
+                'Legal: write drafts (a second person approves anything you write)',
+                'Data-protection requests: export or erase a person\'s data', 'Read the audit trail',
+                'Look up user accounts (read only)'],
+    },
     'legal_counsel': {
         'label': 'Legal counsel', 'where': '/admin', 'place': 'Team console',
         'summary': 'You look after Baalebos legal documents and data-protection requests.',
-        'can': ['Legal: edit and publish the Terms, Privacy, Cookie, Refund and Acceptable Use policies',
+        'can': ['Legal: edit the legal documents and submit them to General Counsel for approval',
                 'Data-protection requests: export or erase a person\'s data', 'Read the audit trail',
                 'Look up user accounts (read only)'],
+    },
+    'privacy_officer': {
+        'label': 'Privacy & Data Protection Officer', 'where': '/admin', 'place': 'Team console',
+        'summary': 'You look after privacy at Baalebos: data-protection requests and the privacy documents.',
+        'can': ['Legal: edit documents and submit them for approval',
+                'Legal: publish the Privacy, Cookie, AI Use and Data Processing documents once General Counsel '
+                'has approved them', 'Data-protection requests: export or erase a person\'s data',
+                'Read the audit trail', 'Look up user accounts (read only)'],
+    },
+    'legal_viewer': {
+        'label': 'Legal viewer', 'where': '/admin', 'place': 'Team console',
+        'summary': 'Read-only access to the Baalebos legal documents, for audits and outside counsel.',
+        'can': ['Legal: read every document, draft and published version, with its history'],
     },
     'finance_manager': {
         'label': 'Finance manager', 'where': '/admin', 'place': 'Team console',
@@ -63,8 +84,9 @@ ROLE_GUIDE = {
     },
     'compliance_officer': {
         'label': 'Compliance officer', 'where': '/governance', 'place': 'Security & governance',
-        'summary': 'GDPR and SOC 2 evidence, and data-subject requests.',
-        'can': ['Audit trail and exports', 'Reports', 'Data export and erasure requests', 'View user accounts and roles'],
+        'summary': 'Compliance evidence and regulatory tracking.',
+        'can': ['Audit trail and exports', 'Reports', 'Legal documents and their history (read only, in the Team '
+                'console)', 'View user accounts and roles'],
     },
     'viewer': {
         'label': 'Viewer', 'where': '/governance', 'place': 'Security & governance',

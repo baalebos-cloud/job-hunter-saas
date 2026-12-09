@@ -32,14 +32,18 @@ PERMISSIONS = {
     'campaigns:read': 'Campaign results: sign-ups by source and partner link clicks (counts only)',
     'content:read': 'Job insights and ready-to-copy social posts built from live jobs',
     'support:manage': 'Read and answer Help & support requests and Slack requests (contains personal data)',
-    'legal:manage': 'Edit and publish the legal documents: Terms, Privacy, Cookie, Refund and Acceptable Use',
+    'legal:read': 'Open the Legal console and read every legal document, draft and version history (read only)',
+    'legal:manage': 'Edit legal documents and submit them for review (cannot publish)',
+    'legal:approve': 'Approve legal documents in review, or send them back with notes',
+    'legal:publish': 'Publish or schedule any approved legal document',
+    'legal:publish_privacy': 'Publish or schedule approved privacy documents only (Privacy, Cookie, AI Use, DPA)',
     'finance:read': 'Finance: revenue estimate, subscriptions by plan and payment problems (totals only)',
     'finance:customers': 'Finance: the accounts behind failed or cancelled payments (contains personal data)',
 }
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
-                       'support:manage', 'users:manage_roles', 'legal:manage', 'finance:read')
+                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'finance:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
@@ -47,16 +51,23 @@ DEFAULT_MATRIX = {
                          ['audit:read', 'audit:export', 'metrics:read', 'reports:read', 'users:read']),
     'engineering_lead': ('Operational health and diagnostics',
                          ['metrics:read', 'reports:read', 'system:diagnostics', 'jobs:manage']),
-    'compliance_officer': ('GDPR/SOC2 evidence and data-subject requests',
-                           ['audit:read', 'audit:export', 'reports:read', 'privacy:manage', 'users:read']),
+    'compliance_officer': ('Compliance: audit evidence, regulatory tracking and legal documents (read only)',
+                           ['audit:read', 'audit:export', 'reports:read', 'users:read', 'legal:read']),
     'viewer': ('Read-only dashboards', ['metrics:read', 'reports:read']),
     'product_manager': ('Product, go-to-market and customer support',
                         ['analytics:read', 'growth:read', 'campaigns:read', 'content:read', 'support:manage',
                          'reports:read', 'metrics:read']),
     'social_media_manager': ('Social media: content insights and campaign results (no personal data)',
                              ['analytics:read', 'campaigns:read', 'content:read']),
-    'legal_counsel': ('Legal: policies, data-protection requests and the audit trail',
-                      ['legal:manage', 'privacy:manage', 'audit:read', 'users:read']),
+    'general_counsel': ('Head of Legal: approves and publishes legal documents',
+                        ['legal:read', 'legal:manage', 'legal:approve', 'legal:publish', 'privacy:manage',
+                         'audit:read', 'users:read']),
+    'legal_counsel': ('Legal: drafts policies for approval, data-protection requests and the audit trail',
+                      ['legal:read', 'legal:manage', 'privacy:manage', 'audit:read', 'users:read']),
+    'privacy_officer': ('Privacy & Data Protection: data-subject requests and privacy documents',
+                        ['legal:read', 'legal:manage', 'legal:publish_privacy', 'privacy:manage', 'audit:read',
+                         'users:read']),
+    'legal_viewer': ('Legal documents and their history, read only (auditors, outside counsel)', ['legal:read']),
     'finance_manager': ('Finance: revenue, subscriptions and the accounts behind payment problems',
                         ['finance:read', 'finance:customers', 'reports:read']),
     'finance_analyst': ('Finance: revenue and subscription totals (no personal data)', ['finance:read']),
