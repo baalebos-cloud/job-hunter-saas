@@ -37,13 +37,16 @@ PERMISSIONS = {
     'legal:approve': 'Approve legal documents in review, or send them back with notes',
     'legal:publish': 'Publish or schedule any approved legal document',
     'legal:publish_privacy': 'Publish or schedule approved privacy documents only (Privacy, Cookie, AI Use, DPA)',
+    'compliance:read': 'Read the compliance register and feature sign-offs',
+    'compliance:manage': 'Add and edit compliance register entries (owner, status, review date, evidence)',
+    'features:signoff': 'Approve, reject or withdraw the legal sign-off a feature needs before companies can use it',
     'finance:read': 'Finance: revenue estimate, subscriptions by plan and payment problems (totals only)',
     'finance:customers': 'Finance: the accounts behind failed or cancelled payments (contains personal data)',
 }
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
-                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'finance:read')
+                       'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'finance:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
@@ -51,8 +54,9 @@ DEFAULT_MATRIX = {
                          ['audit:read', 'audit:export', 'metrics:read', 'reports:read', 'users:read']),
     'engineering_lead': ('Operational health and diagnostics',
                          ['metrics:read', 'reports:read', 'system:diagnostics', 'jobs:manage']),
-    'compliance_officer': ('Compliance: audit evidence, regulatory tracking and legal documents (read only)',
-                           ['audit:read', 'audit:export', 'reports:read', 'users:read', 'legal:read']),
+    'compliance_officer': ('Compliance: audit evidence, the compliance register, feature sign-offs and legal documents (read only)',
+                           ['audit:read', 'audit:export', 'reports:read', 'users:read', 'legal:read', 'compliance:read',
+                            'compliance:manage', 'features:signoff']),
     'viewer': ('Read-only dashboards', ['metrics:read', 'reports:read']),
     'product_manager': ('Product, go-to-market and customer support',
                         ['analytics:read', 'growth:read', 'campaigns:read', 'content:read', 'support:manage',
@@ -61,13 +65,13 @@ DEFAULT_MATRIX = {
                              ['analytics:read', 'campaigns:read', 'content:read']),
     'general_counsel': ('Head of Legal: approves and publishes legal documents',
                         ['legal:read', 'legal:manage', 'legal:approve', 'legal:publish', 'privacy:manage',
-                         'audit:read', 'users:read']),
+                         'audit:read', 'users:read', 'compliance:read', 'compliance:manage', 'features:signoff']),
     'legal_counsel': ('Legal: drafts policies for approval, data-protection requests and the audit trail',
-                      ['legal:read', 'legal:manage', 'privacy:manage', 'audit:read', 'users:read']),
+                      ['legal:read', 'legal:manage', 'privacy:manage', 'audit:read', 'users:read', 'compliance:read']),
     'privacy_officer': ('Privacy & Data Protection: data-subject requests and privacy documents',
                         ['legal:read', 'legal:manage', 'legal:publish_privacy', 'privacy:manage', 'audit:read',
-                         'users:read']),
-    'legal_viewer': ('Legal documents and their history, read only (auditors, outside counsel)', ['legal:read']),
+                         'users:read', 'compliance:read', 'compliance:manage']),
+    'legal_viewer': ('Legal documents and their history, read only (auditors, outside counsel)', ['legal:read', 'compliance:read']),
     'finance_manager': ('Finance: revenue, subscriptions and the accounts behind payment problems',
                         ['finance:read', 'finance:customers', 'reports:read']),
     'finance_analyst': ('Finance: revenue and subscription totals (no personal data)', ['finance:read']),

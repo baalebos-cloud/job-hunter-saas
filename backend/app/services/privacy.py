@@ -190,6 +190,10 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
             LegalNoticeDismissal.user_id == user.id).delete(synchronize_session=False)
         for column in (LDV.edited_by, LDV.submitted_by, LDV.approved_by, LDV.published_by):
             db.query(LDV).filter(column == user.id).update({column: None}, synchronize_session=False)
+        from backend.app.models.compliance import ComplianceChange, ComplianceItem, FeatureSignoff
+        for model, column in ((ComplianceItem, ComplianceItem.owner_id), (ComplianceItem, ComplianceItem.created_by),
+                              (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by)):
+            db.query(model).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,
                                      pending_object_keys=object_keys or None)

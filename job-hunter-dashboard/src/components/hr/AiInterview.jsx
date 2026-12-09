@@ -22,7 +22,7 @@ export function AiInterviewChip({ item }) {
   );
 }
 
-export function AiInterviewSettings({ initial, onNotice, onChange }) {
+export function AiInterviewSettings({ initial, legalApproved = true, onNotice, onChange }) {
   const [on, setOn] = useState(Boolean(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,11 +42,16 @@ export function AiInterviewSettings({ initial, onNotice, onChange }) {
       <p className="mt-1 text-sm text-slate-500">Candidates answer your questions in writing, in their own time. AI can ask one follow-up per question and picks quotes from the answers for your team. It never scores, ranks or decides; your team reads the answers and decides.</p>
       <p className="mt-2 text-sm text-slate-500">Rules on AI in hiring differ by country and city (for example the EU AI Act and New York City’s rules on automated hiring tools). Check with your legal counsel before turning this on.</p>
       <label className="mt-4 inline-flex items-center gap-3 text-sm font-medium text-slate-800">
-        <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={toggle}
+        <button type="button" role="switch" aria-checked={on} disabled={busy || (!legalApproved && !on)} onClick={toggle}
+          aria-describedby={legalApproved ? undefined : 'ai-legal-wait'}
           className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-emerald-600' : 'bg-slate-300'} disabled:opacity-60`}>
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'left-[1.375rem]' : 'left-0.5'}`} />
         </button>
         Allow written AI interviews for our jobs</label>
+      {!legalApproved && (
+        <p id="ai-legal-wait" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
+          Waiting for Baalebos legal review. You can turn this on once our legal team has approved the feature.
+          {on && ' New interviews cannot be sent until then; candidates can still finish interviews already sent.'}</p>)}
       {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
     </section>
   );
