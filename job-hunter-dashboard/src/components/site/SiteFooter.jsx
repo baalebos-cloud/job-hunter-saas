@@ -1,4 +1,10 @@
 // The public site footer: product, employers, company and legal links.
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+// Documents without starter text are listed only once a version is published.
+const LATER = { 'employer-terms': 'Employer Terms', 'ai-use': 'AI Use Notice', dpa: 'Data Processing Addendum' };
 const COLUMNS = [
   ['Product', [['Tailor a resume', '/optimizer'], ['Job board', '/jobs'], ['Pricing', '/pricing'], ['API for developers', '/developers']]],
   ['Employers', [['Post a job', '/hr/signup'], ['Employer sign in', '/hr/login']]],
@@ -8,6 +14,11 @@ const COLUMNS = [
 ];
 
 export default function SiteFooter() {
+  const [extra, setExtra] = useState([]);
+  useEffect(() => {
+    axios.get(`${API}/legal`).then(r => setExtra(r.data.filter(d => LATER[d.slug] && !d.draft).map(d => [LATER[d.slug], `/legal/${d.slug}`]))).catch(() => {});
+  }, []);
+  const columns = COLUMNS.map(([title, links]) => [title, title === 'Legal' ? [...links, ...extra] : links]);
   return (
     <footer className="bg-white border-t border-slate-200 text-slate-600" style={{ fontFamily: 'Inter, sans-serif' }}>
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 grid grid-cols-2 md:grid-cols-[1.6fr_repeat(4,1fr)] gap-8">
@@ -15,7 +26,7 @@ export default function SiteFooter() {
           <a href="/" className="text-xl font-extrabold tracking-tight text-slate-900">baalebos<span className="text-emerald-500">.</span></a>
           <p className="mt-3 text-sm max-w-xs">Tailored resumes and honest job matching for tech talent everywhere.</p>
         </div>
-        {COLUMNS.map(([title, links]) => (
+        {columns.map(([title, links]) => (
           <nav key={title} aria-label={title}>
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">{title}</h2>
             <ul className="mt-3 space-y-2.5 text-sm">{links.map(([label, href]) => <li key={href}><a href={href} className="hover:text-slate-900">{label}</a></li>)}</ul>

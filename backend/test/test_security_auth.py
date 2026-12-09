@@ -257,7 +257,8 @@ def test_role_assignment_takes_effect_on_acceptance_and_revokes_tokens(client, d
                        headers=old).status_code == 200
     assert client.get('/api/v1/auth/me', headers=old).status_code == 401  # token_version bumped
     me = client.get('/api/v1/auth/me', headers=bearer('user@example.com', tv=1)).json()
-    assert me['role'] == 'compliance_officer' and 'privacy:manage' in me['permissions']
+    assert me['role'] == 'compliance_officer' and 'audit:export' in me['permissions']
+    assert 'privacy:manage' not in me['permissions']          # export and erasure belong to the Privacy Officer
     assert client.put(f'/api/v1/rbac/users/{target}/role', json={'role': 'root'}, headers=bearer('admin@example.com')).status_code == 422
 
 

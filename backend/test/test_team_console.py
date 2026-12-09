@@ -295,7 +295,8 @@ def invite(client, db, monkeypatch, role='legal_counsel', email=NOBODY):
 def test_legal_counsel_role_reaches_only_legal_privacy_and_audit(ctx):
     client, _ = ctx
     matrix = client.get('/api/v1/rbac/matrix', headers=auth(OWNER)).json()['roles']
-    assert set(matrix['legal_counsel']['permissions']) == {'legal:manage', 'privacy:manage', 'audit:read', 'users:read'}
+    assert set(matrix['legal_counsel']['permissions']) == {'legal:read', 'legal:manage', 'privacy:manage', 'audit:read', 'users:read'}
+    assert 'legal:publish' not in matrix['legal_counsel']['permissions']             # drafts go to General Counsel
     assert 'legal:manage' in matrix['super_admin']['permissions']
 
 
@@ -305,7 +306,7 @@ def test_invitation_link_details_hide_the_address_and_accept_needs_the_invited_a
     assert res['status'] == 'invited' and person.role is None
     details = client.get(f'/api/v1/staff-invites/{links[0]}').json()
     assert details['label'] == 'Legal counsel' and details['invited_email'].startswith('s') and '***' in details['invited_email']
-    assert 'Legal: edit and publish' in details['can'][0]
+    assert 'submit them to General Counsel' in details['can'][0]
     wrong = client.post('/api/v1/staff-invites/accept', json={'token': links[0], 'confidentiality': True}, headers=auth(PM))
     assert wrong.status_code == 403 and 'Sign out' in wrong.json()['detail']
     no_promise = client.post('/api/v1/staff-invites/accept', json={'token': links[0]}, headers=auth(NOBODY))

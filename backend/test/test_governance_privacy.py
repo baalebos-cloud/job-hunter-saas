@@ -41,7 +41,7 @@ def db(monkeypatch):
     session.add_all([
         User(email=EMAIL, full_name='Ada Obi', hashed_password=hash_password('pw-12345678'), is_verified=True, country='Nigeria',
              verification_token='a' * 64),
-        User(email='officer@example.com', full_name='Officer', hashed_password='x', is_verified=True, role='compliance_officer'),
+        User(email='officer@example.com', full_name='Officer', hashed_password='x', is_verified=True, role='privacy_officer'),
         User(email='viewer@example.com', full_name='Viewer', hashed_password='x', is_verified=True, role='viewer'),
         User(email='auditor@example.com', full_name='Auditor', hashed_password='x', is_verified=True, role='security_auditor'),
         User(email='other@example.com', full_name='Other', hashed_password='x', is_verified=True),

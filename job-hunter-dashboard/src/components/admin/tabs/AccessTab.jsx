@@ -7,8 +7,10 @@ import { Banner, Button, Chip, SearchInput, SectionHeader, Spinner, card } from 
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
+const FIRST = ['product_manager', 'social_media_manager', 'general_counsel', 'legal_counsel', 'privacy_officer', 'compliance_officer', 'legal_viewer'];
 const LABELS = {
   super_admin: 'Super admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
+  general_counsel: 'General Counsel', privacy_officer: 'Privacy & Data Protection Officer', legal_viewer: 'Legal viewer',
   security_auditor: 'Security auditor', engineering_lead: 'Engineering lead', compliance_officer: 'Compliance officer', viewer: 'Viewer',
   finance_manager: 'Finance manager', finance_analyst: 'Finance analyst',
 };
@@ -155,7 +157,7 @@ export default function AccessTab({ notify, confirm }) {
       <aside className={`${card} p-5 space-y-3`} aria-label="Roles">
         <h3 className="font-semibold text-slate-900 flex items-center gap-2"><UserCog size={16} />Roles</h3>
         <ul className="space-y-3 text-sm">
-          {['product_manager', 'social_media_manager', 'legal_counsel', ...roles.filter(r => !['product_manager', 'social_media_manager', 'legal_counsel'].includes(r))]
+          {[...FIRST, ...roles.filter(r => !FIRST.includes(r))]
             .filter(r => matrix.roles[r]).map(r => (
               <li key={r}><div className="font-medium text-slate-900">{label(r)}</div><div className="text-xs text-slate-500">{matrix.roles[r].description}</div></li>))}
         </ul>

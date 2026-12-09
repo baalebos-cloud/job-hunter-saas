@@ -6,7 +6,8 @@ import { Banner, Button, Chip, Empty, Menu, Pager, SearchInput, Segmented, Selec
 
 const ROLE = {
   super_admin: ['Super admin', 'violet'], security_auditor: ['Security auditor', 'violet'], engineering_lead: ['Engineering lead', 'violet'],
-  compliance_officer: ['Compliance officer', 'violet'], viewer: ['Viewer', 'violet'], employer: ['Employer', 'blue'], candidate: ['Candidate', 'slate'],
+  compliance_officer: ['Compliance officer', 'violet'], general_counsel: ['General Counsel', 'violet'],
+  legal_counsel: ['Legal counsel', 'violet'], privacy_officer: ['Privacy Officer', 'violet'], legal_viewer: ['Legal viewer', 'violet'], viewer: ['Viewer', 'violet'], employer: ['Employer', 'blue'], candidate: ['Candidate', 'slate'],
 };
 const STATUS = {
   active: ['Active', 'green'], suspended: ['Suspended', 'red'], unverified: ['Unverified', 'slate'],

@@ -33,7 +33,10 @@ ROLE_DEPARTMENT = {
     'super_admin': 'leadership',
     'product_manager': 'product',
     'social_media_manager': 'marketing',
+    'general_counsel': 'legal',
     'legal_counsel': 'legal',
+    'privacy_officer': 'legal',
+    'legal_viewer': 'legal',
     'compliance_officer': 'legal',
     'security_auditor': 'security',
     'engineering_lead': 'engineering',
@@ -44,7 +47,9 @@ ROLE_DEPARTMENT = {
 
 ROLE_LABELS = {
     'super_admin': 'Admin', 'product_manager': 'Product manager', 'social_media_manager': 'Social media manager',
-    'legal_counsel': 'Legal counsel', 'compliance_officer': 'Compliance officer', 'security_auditor': 'Security auditor',
+    'general_counsel': 'General Counsel', 'legal_counsel': 'Legal counsel',
+    'privacy_officer': 'Privacy & Data Protection Officer', 'legal_viewer': 'Legal viewer',
+    'compliance_officer': 'Compliance officer', 'security_auditor': 'Security auditor',
     'engineering_lead': 'Engineering lead', 'finance_manager': 'Finance manager', 'finance_analyst': 'Finance analyst',
     'viewer': 'Viewer',
 }
