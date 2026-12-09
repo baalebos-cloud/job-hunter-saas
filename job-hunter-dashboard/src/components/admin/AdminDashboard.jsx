@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, BadgeCheck, Briefcase, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, Play, RefreshCw, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
+import { Activity, BadgeCheck, Briefcase, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
 import { adminGet, adminPost, ago, message, needsMfaEnrollment } from './adminApi';
 import MfaSetup from './MfaSetup';
 import { Banner, Button, ConfirmDialog, Spinner } from './ui';
@@ -24,6 +24,7 @@ import MattersTab from './tabs/MattersTab';
 import SummaryTab from './tabs/SummaryTab';
 import FinanceTab from './tabs/FinanceTab';
 import TeamTab from './tabs/TeamTab';
+import CampaignsTab from './tabs/CampaignsTab';
 
 const GRAFANA_URL = import.meta.env.VITE_GRAFANA_URL || '';
 const TAB_ALIASES = { hr: 'employers', stats: 'overview', apps: 'jobs', automation: 'ops', ai: 'ops' };
@@ -31,8 +32,10 @@ const has = (perms, ...wanted) => wanted.some(p => perms.includes(p));
 // Each tab shows only for the permission that its API requires (the server checks again).
 const TABS = [
   ['overview', 'Overview', LayoutDashboard, p => has(p, 'admin:access', 'analytics:read')],
-  ['growth', 'Growth', TrendingUp, p => has(p, 'growth:read', 'campaigns:read')],
-  ['content', 'Content', Megaphone, p => has(p, 'content:read')],
+  // Marketing department: one group in the menu.
+  ['campaigns', 'Campaigns', Rocket, p => has(p, 'marketing:read'), 'Marketing'],
+  ['growth', 'Growth', TrendingUp, p => has(p, 'growth:read', 'campaigns:read'), 'Marketing'],
+  ['content', 'Content', Megaphone, p => has(p, 'content:read'), 'Marketing'],
   ['security', 'Security', ShieldAlert, p => has(p, 'admin:access')],
   ['employers', 'Employers', Building2, p => has(p, 'admin:access')],
   ['users', 'Users', Users, p => has(p, 'admin:access')],
@@ -53,9 +56,18 @@ const TABS = [
 ];
 const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
   general_counsel: 'General Counsel', privacy_officer: 'Privacy & Data Protection Officer', legal_viewer: 'Legal viewer', compliance_officer: 'Compliance officer',
-  finance_manager: 'Finance manager', finance_analyst: 'Finance analyst' };
+  finance_manager: 'Finance manager', finance_analyst: 'Finance analyst', head_of_marketing: 'Head of Marketing',
+  marketing_manager: 'Marketing manager', community_manager: 'Community manager', ambassador_lead: 'Ambassador programme lead',
+  partnerships_manager: 'Partnerships manager', growth_analyst: 'Growth analyst' };
 // One cheap call per first tab to learn whether two-step verification is still needed.
-const PROBE = { overview: '/console/analytics', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
+const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
+
+// A small heading before the first tab of a department group (for example Marketing).
+// eslint-disable-next-line react/prop-types
+function GroupLabel({ group, previous }) {
+  if (!group || group === previous) return null;
+  return <span className="ml-1 mr-0.5 text-[11px] font-semibold text-slate-400 whitespace-nowrap">{group}</span>;
+}
 
 function initialTab(allowed) {
   const requested = new URLSearchParams(window.location.search).get('tab') || '';
@@ -180,13 +192,17 @@ export default function AdminDashboard() {
           </div>
         </div>
         <nav className="mt-5 flex items-center gap-1 overflow-x-auto pb-3" aria-label="Owner console sections">
-          {tabs.map(([id, label, Icon]) => (
-            <button key={id} type="button" onClick={() => goTo(id)} aria-current={tab === id ? 'page' : undefined}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-                tab === id ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
-              <Icon size={16} />{label}
-              {counts[id] > 0 && <span className="ml-0.5 text-[11px] font-bold px-1.5 rounded-full bg-rose-100 text-rose-700">{counts[id]}</span>}
-            </button>
+          {tabs.map(([id, label, Icon, , group], i) => (
+            <span key={id} className="flex items-center gap-1">
+              <GroupLabel group={group} previous={tabs[i - 1]?.[4]} />
+              <button type="button" onClick={() => goTo(id)} aria-current={tab === id ? 'page' : undefined}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                  tab === id ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+                <Icon size={16} />{label}
+                {counts[id] > 0 && <span className="ml-0.5 text-[11px] font-bold px-1.5 rounded-full bg-rose-100 text-rose-700">{counts[id]}</span>}
+              </button>
+              {group && tabs[i + 1]?.[4] !== group && <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />}
+            </span>
           ))}
         </nav>
       </header>
@@ -204,6 +220,7 @@ export default function AdminDashboard() {
         {tab === 'support' && <SupportTab notify={setToast} />}
         {tab === 'slack' && <SlackTab notify={setToast} />}
         {tab === 'audit' && <AuditTab />}
+        {tab === 'campaigns' && <CampaignsTab notify={setToast} />}
         {tab === 'growth' && <GrowthTab permissions={perms} />}
         {tab === 'content' && <ContentTab />}
         {tab === 'access' && <AccessTab notify={setToast} confirm={setDialog} />}
@@ -236,17 +253,22 @@ function TeamConsole({ profile, tabs, tab, goTo, toast, setToast, staffError, di
         </div>
         <p className="mt-1 text-[13px] text-slate-500">Signed in as {profile.full_name || profile.email}. You see the sections your role allows.</p>
         <nav className="mt-5 flex items-center gap-1 overflow-x-auto pb-3" aria-label="Team console sections">
-          {tabs.map(([id, label, Icon]) => (
-            <button key={id} type="button" onClick={() => goTo(id)} aria-current={tab === id ? 'page' : undefined}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-                tab === id ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
-              <Icon size={16} />{id === 'growth' ? growthLabel : label}
-            </button>))}
+          {tabs.map(([id, label, Icon, , group], i) => (
+            <span key={id} className="flex items-center gap-1">
+              <GroupLabel group={group} previous={tabs[i - 1]?.[4]} />
+              <button type="button" onClick={() => goTo(id)} aria-current={tab === id ? 'page' : undefined}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                  tab === id ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+                <Icon size={16} />{id === 'growth' ? growthLabel : label}
+              </button>
+              {group && tabs[i + 1]?.[4] !== group && <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />}
+            </span>))}
         </nav>
       </header>
       <main className="px-4 sm:px-8 py-6 space-y-4">
         {toast && <Banner tone="green" onClose={() => setToast('')}>{toast}</Banner>}
         {tab === 'overview' && <AnalyticsTab onError={staffError} />}
+        {tab === 'campaigns' && <CampaignsTab notify={setToast} />}
         {tab === 'growth' && <GrowthTab permissions={profile.permissions || []} onError={staffError} />}
         {tab === 'content' && <ContentTab />}
         {tab === 'support' && <SupportTab notify={setToast} />}
