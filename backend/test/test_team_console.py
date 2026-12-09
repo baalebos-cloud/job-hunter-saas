@@ -102,7 +102,7 @@ def test_me_lists_the_roles_permissions(ctx):
     pm = set(client.get('/api/v1/auth/me', headers=auth(PM)).json()['permissions'])
     assert {'growth:read', 'support:manage', 'content:read'} <= pm and 'admin:access' not in pm
     smm = set(client.get('/api/v1/auth/me', headers=auth(SMM)).json()['permissions'])
-    assert smm == {'analytics:read', 'campaigns:read', 'content:read', 'marketing:read', 'marketing:manage'}
+    assert smm == {'analytics:read', 'campaigns:read', 'content:read', 'marketing:read', 'marketing:manage', 'community:read'}
 
 
 def test_owner_assigns_roles_after_seeing_the_profile(ctx):

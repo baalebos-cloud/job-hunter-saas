@@ -224,6 +224,7 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
         from backend.app.models.privacy_request import PrivacyRequest, PrivacyRequestEvent
         from backend.app.models.legal_matter import LegalMatter, LegalMatterEvent, LegalMatterFile
         from backend.app.models.marketing import MarketingCampaign as MC, MarketingFeature as MF, MarketingPost as MP
+        from backend.app.models import community as cm
         for model, column in ((ComplianceItem, ComplianceItem.owner_id), (ComplianceItem, ComplianceItem.created_by),
                               (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by),
                               (PrivacyRequest, PrivacyRequest.user_id), (PrivacyRequest, PrivacyRequest.owner_id),
@@ -231,7 +232,13 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
                               (LegalMatter, LegalMatter.assignee_id), (LegalMatter, LegalMatter.created_by),
                               (LegalMatterFile, LegalMatterFile.uploaded_by), (LegalMatterEvent, LegalMatterEvent.user_id),
                               (MC, MC.owner_id), (MC, MC.approved_by), (MC, MC.created_by), (MP, MP.created_by),
-                              (MF, MF.approved_by), (MF, MF.created_by)):
+                              (MF, MF.approved_by), (MF, MF.created_by),
+                              (cm.Community, cm.Community.owner_id), (cm.Community, cm.Community.created_by),
+                              (cm.CommunityMemberCount, cm.CommunityMemberCount.entered_by),
+                              (cm.CommunityActivity, cm.CommunityActivity.created_by),
+                              (cm.CommunityGuideline, cm.CommunityGuideline.edited_by),
+                              (cm.CommunityGuideline, cm.CommunityGuideline.approved_by),
+                              (cm.CommunityContact, cm.CommunityContact.created_by)):
             db.query(model).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,

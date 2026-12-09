@@ -191,6 +191,11 @@ def test_content_calendar(ctx):
     # Posted items are a record: they cannot be rewritten or deleted.
     assert client.patch(f"{BASE}/posts/{post['id']}", json={'text': 'changed'}, headers=auth(SMM)).status_code == 409
     assert client.delete(f"{BASE}/posts/{post['id']}", headers=auth(SMM)).status_code == 409
+    # ...and cannot be switched back to planned to get round that.
+    assert client.patch(f"{BASE}/posts/{post['id']}", json={'status': 'planned'}, headers=auth(SMM)).status_code == 409
+    assert client.patch(f"{BASE}/posts/{post['id']}", json={'status': 'skipped'}, headers=auth(SMM)).status_code == 409
+    assert client.delete(f"{BASE}/posts/{post['id']}", headers=auth(SMM)).status_code == 409
+    assert db.get(MarketingPost, post['id']).status == 'posted'
     planned = client.post(f'{BASE}/posts', json={'day': monday.isoformat(), 'channel': 'x', 'text': 'Draft'},
                           headers=auth(SMM)).json()
     assert client.delete(f"{BASE}/posts/{planned['id']}", headers=auth(SMM)).status_code == 204
