@@ -15,8 +15,9 @@ export default function Login() {
   const requestedPath = location.state?.from;
   const pendingInvite = (() => { try { return !!localStorage.getItem('teamInvite'); } catch { return false; } })();
   const staffInvite = (() => { try { return localStorage.getItem('staffInvite'); } catch { return null; } })();
-  const destination = ['/admin', '/hr', '/optimizer', '/resumes', '/jobs', '/applications', '/profile', '/settings', '/referral', '/team/join'].includes(requestedPath)
-    ? requestedPath : staffInvite ? `/staff-invite?token=${encodeURIComponent(staffInvite)}` : (pendingInvite ? '/team/join' : '/');
+  const pendingPlan = (() => { try { return !!localStorage.getItem('pendingPlan'); } catch { return false; } })();
+  const destination = ['/admin', '/hr', '/optimizer', '/resumes', '/jobs', '/applications', '/profile', '/settings', '/referral', '/team/join', '/pricing', '/help', '/developers'].includes(requestedPath)
+    ? requestedPath : staffInvite ? `/staff-invite?token=${encodeURIComponent(staffInvite)}` : pendingInvite ? '/team/join' : (pendingPlan ? '/pricing' : '/');
   const [form, setForm] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

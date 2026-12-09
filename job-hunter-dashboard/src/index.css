@@ -145,5 +145,8 @@ body:has(.talent-shell) { background-color: #f8fafc; color: #172033; }
 body:has(.auth-shell) { background-color: #fbfaf7; color: #0b1324; }
 .auth-shell input, .auth-shell textarea, .auth-shell select { background-color: white; color: #0b1324; }
 .auth-shell input::placeholder, .auth-shell textarea::placeholder { color: #9a968c; }
+/* Public site pages (pricing, help, contact, legal) use light form fields, like the portal. */
+.site-shell input, .site-shell textarea, .site-shell select { background-color: white; color: #0f172a; }
+.site-shell input::placeholder, .site-shell textarea::placeholder { color: #94a3b8; }
 .auth-shell input:-webkit-autofill { -webkit-text-fill-color: #0b1324; box-shadow: 0 0 0 1000px white inset; }
 .talent-shell button:focus-visible, .talent-shell a:focus-visible { outline: 2px solid #047857; outline-offset: 3px; }
