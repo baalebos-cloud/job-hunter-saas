@@ -34,6 +34,7 @@ from backend.app.routes import staff_invites as staff_invites_router
 from backend.app.routes import studio as studio_router
 from backend.app.routes import privacy as privacy_router
 from backend.app.routes import privacy_console as privacy_console_router
+from backend.app.routes import legal_matters as legal_matters_router
 from backend.app.routes import support as support_router
 from backend.app.routes import team as team_router
 from backend.app.routes import public_api as public_api_router
@@ -328,6 +329,7 @@ app.include_router(staff_invites_router.router, prefix="/api/v1/staff-invites", 
 app.include_router(studio_router.router, prefix="/api/v1/studio", tags=["Resume Studio"])
 app.include_router(privacy_router.router, prefix="/api/v1/privacy", tags=["Privacy"])
 app.include_router(privacy_console_router.router, prefix="/api/v1/console/privacy", tags=["Privacy console"])
+app.include_router(legal_matters_router.router, prefix="/api/v1/console/matters", tags=["Legal matters"])
 app.include_router(governance_router.router, prefix="/api/v1/governance", tags=["Governance"])
 app.include_router(support_router.router, prefix="/api/v1/support", tags=["Support"])
 app.include_router(team_router.router, prefix="/api/v1/team", tags=["Team"])
