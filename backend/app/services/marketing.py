@@ -55,14 +55,22 @@ def _channels(raw) -> list[str]:
     return out
 
 
-def _slug(text: str) -> str:
+def slug(text: str) -> str:
     slug = re.sub(r'[^a-z0-9]+', '-', (text or '').lower()).strip('-')[:32].strip('-')
     return slug if len(slug) >= 3 else f'campaign-{slug}'.strip('-')
 
 
-def _unique_code(db: Session, wanted: str) -> str:
+def code_taken(db: Session, code: str) -> bool:
+    """Tracked-link codes are shared by campaigns, communities and community activities, so that
+    a sign-up's utm_campaign belongs to exactly one of them."""
+    from backend.app.models.community import Community, CommunityActivity
+    return any(db.query(model.id).filter(model.code == code).first()
+               for model in (MarketingCampaign, Community, CommunityActivity))
+
+
+def unique_code(db: Session, wanted: str) -> str:
     code, n = wanted, 2
-    while db.query(MarketingCampaign.id).filter(MarketingCampaign.code == code).first():
+    while code_taken(db, code):
         code = f'{wanted[:36]}-{n}'
         n += 1
     return code
@@ -99,10 +107,10 @@ def create_campaign(db: Session, user, name: str, goal=None, channels=(), starts
         code = code.strip().lower()
         if not _CODE.match(code):
             raise ValueError('The tracking code needs 3 to 40 lower-case letters, digits, "-" or "_".')
-        if db.query(MarketingCampaign.id).filter(MarketingCampaign.code == code).first():
-            raise WorkflowError('Another campaign already uses this tracking code.')
+        if code_taken(db, code):
+            raise WorkflowError('Another campaign or community already uses this tracking code.')
     else:
-        code = _unique_code(db, _slug(name))
+        code = unique_code(db, slug(name))
     campaign = MarketingCampaign(code=code, name=name[:200], goal=(goal or '').strip()[:1000] or None,
                                  channels=','.join(_channels(channels)), starts_on=starts_on, ends_on=ends_on,
                                  owner_id=owner_id or user.id, status='draft', created_by=user.id)
@@ -177,9 +185,9 @@ def tracked_link(api_base: str, code: str, channel: str) -> str:
     return f"{api_base.rstrip('/')}/api/v1/go/{code}?ch={channel}"
 
 
-def landing_url(frontend: str, code: str, channel: str | None) -> str:
-    source = channel if channel in CHANNELS else 'campaign'
-    return f"{frontend.rstrip('/')}/?utm_source={source}&utm_medium=campaign&utm_campaign={code}"
+def landing_url(frontend: str, code: str, channel: str | None, medium: str = 'campaign') -> str:
+    source = channel if channel in CHANNELS else medium
+    return f"{frontend.rstrip('/')}/?utm_source={source}&utm_medium={medium}&utm_campaign={code}"
 
 
 def results(db: Session, codes: list[str]) -> dict:
@@ -251,10 +259,15 @@ def create_post(db: Session, user, day: date, channel: str, text: str, campaign_
 
 def update_post(db: Session, post: MarketingPost, **fields) -> list[str]:
     changed = []
+    final = post.status != 'planned'   # posted and skipped posts are a permanent record
+    if final and any(fields.get(k) is not None for k in ('day', 'channel', 'text')):
+        raise WorkflowError('Only planned posts can be moved or rewritten.')
     if fields.get('status') is not None:
         status = fields['status']
         if status not in POST_STATUSES:
             raise ValueError('Status must be planned, posted or skipped.')
+        if final and status != post.status:
+            raise WorkflowError('A posted or skipped post cannot change status again.')
         if status != post.status:
             post.status, changed = status, changed + ['status']
     if fields.get('post_url') is not None:
@@ -263,8 +276,6 @@ def update_post(db: Session, post: MarketingPost, **fields) -> list[str]:
             raise ValueError('The post link must start with https://')
         if (url or None) != post.post_url:
             post.post_url, changed = url or None, changed + ['post_url']
-    if post.status != 'planned' and any(fields.get(k) is not None for k in ('day', 'channel', 'text')):
-        raise WorkflowError('Only planned posts can be moved or rewritten.')
     if fields.get('day') is not None and fields['day'] != post.day:
         post.day, changed = fields['day'], changed + ['day']
     if fields.get('channel') is not None:

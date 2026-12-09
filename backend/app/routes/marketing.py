@@ -241,14 +241,33 @@ def mark_promoted(feature_id: int, body: PromotedIn, request: Request, db: Sessi
 # ── Public tracked link ──────────────────────────────────────────────────────
 
 @go_router.get('/{code}', include_in_schema=False)
-def follow(code: str, request: Request, ch: str | None = None, db: Session = Depends(get_db)):
-    """Count one click for an approved, live campaign and send the visitor to the site with its UTM tags.
-    Nothing about the visitor is stored. Unknown or inactive codes go to the home page uncounted."""
+def follow(code: str, request: Request, ch: str | None = None, to: str | None = None, db: Session = Depends(get_db)):
+    """Count one click on a tracked link and send the visitor on. Nothing about the visitor is stored.
+
+    * campaign (approved and live): the site with the campaign's UTM tags;
+    * community (active): ``?to=join`` goes to the community's own invite link and counts a join
+      click; otherwise the site with utm_medium=community;
+    * community activity (not cancelled): the site with utm_medium=community_event.
+    Unknown or inactive codes go to the home page uncounted."""
+    from backend.app.services import community as community_svc
     code = (code or '').lower()[:40]
-    campaign = db.query(MarketingCampaign).filter(MarketingCampaign.code == code).first()
-    if not campaign or svc.display_status(campaign, _today()) != 'live':
-        return RedirectResponse(settings.FRONTEND_URL.rstrip('/') + '/', status_code=302)
-    channel = (ch or '').lower()
-    if not svc.is_bot(request.headers.get('user-agent')):
-        growth_model.bump(db, svc.CLICK_PREFIX + campaign.code)
-    return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, campaign.code, channel), status_code=302)
+    home = settings.FRONTEND_URL.rstrip('/') + '/'
+    target = community_svc.go_target(db, code, _today())
+    if target is None:
+        return RedirectResponse(home, status_code=302)
+    kind, item = target
+    human = not svc.is_bot(request.headers.get('user-agent'))
+    if kind == 'community' and to == 'join':
+        if not item.join_url:
+            return RedirectResponse(home, status_code=302)
+        if human:
+            growth_model.bump(db, community_svc.JOIN_PREFIX + item.code)
+        return RedirectResponse(item.join_url, status_code=302)
+    if human:
+        growth_model.bump(db, svc.CLICK_PREFIX + item.code)
+    if kind == 'campaign':
+        return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, item.code, (ch or '').lower()), status_code=302)
+    if kind == 'community':
+        return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, item.code, item.platform, 'community'),
+                                status_code=302)
+    return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, item.code, None, 'community_event'), status_code=302)
