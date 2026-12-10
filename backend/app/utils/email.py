@@ -17,9 +17,14 @@ from backend.app.core.config import settings
 
 
 def brand_logo_html(reverse: bool = False, height: int = 32, center: bool = False) -> str:
-    """The Baalebos logo for email headers, as a hosted PNG (SVG is not shown by Gmail or Outlook)."""
+    """The Baalebos logo for email headers, as a hosted PNG (SVG is not shown by Gmail or Outlook).
+
+    Served by the API (``/brand/...`` in main.py): the website sits behind a browser
+    check that mail providers' image fetchers can't pass. Falls back to the website's
+    copy when API_PUBLIC_URL is not set."""
     name = "logo-email-reverse.png" if reverse else "logo-email.png"
-    src = f"{settings.FRONTEND_URL.rstrip('/')}/brand/{name}"
+    base = (settings.API_PUBLIC_URL or settings.FRONTEND_URL).rstrip('/')
+    src = f"{base}/brand/{name}"
     width = round(height * 5.63)
     margin = "0 auto" if center else "0"
     return (f'<img src="{src}" width="{width}" height="{height}" alt="Baalebos" '
