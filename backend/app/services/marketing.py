@@ -61,11 +61,12 @@ def slug(text: str) -> str:
 
 
 def code_taken(db: Session, code: str) -> bool:
-    """Tracked-link codes are shared by campaigns, communities and community activities, so that
-    a sign-up's utm_campaign belongs to exactly one of them."""
+    """Tracked-link codes are shared by campaigns, communities, community activities and partners,
+    so that a sign-up's utm_campaign belongs to exactly one of them."""
     from backend.app.models.community import Community, CommunityActivity
+    from backend.app.models.partner import Partner
     return any(db.query(model.id).filter(model.code == code).first()
-               for model in (MarketingCampaign, Community, CommunityActivity))
+               for model in (MarketingCampaign, Community, CommunityActivity, Partner))
 
 
 def unique_code(db: Session, wanted: str) -> str:
@@ -108,7 +109,7 @@ def create_campaign(db: Session, user, name: str, goal=None, channels=(), starts
         if not _CODE.match(code):
             raise ValueError('The tracking code needs 3 to 40 lower-case letters, digits, "-" or "_".')
         if code_taken(db, code):
-            raise WorkflowError('Another campaign or community already uses this tracking code.')
+            raise WorkflowError('Another campaign, community or partner already uses this tracking code.')
     else:
         code = unique_code(db, slug(name))
     campaign = MarketingCampaign(code=code, name=name[:200], goal=(goal or '').strip()[:1000] or None,

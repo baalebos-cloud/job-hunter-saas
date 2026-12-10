@@ -33,7 +33,10 @@ def get_referral_stats(
     db: Session = Depends(get_db)
 ):
     """Return full referral stats for the dashboard."""
-    refs = db.query(Referral).filter(Referral.referrer_id == current_user.id).all()
+    # Sign-ups through an ambassador code belong to the ambassador programme (rewards recorded by
+    # staff), not to the personal referral programme and its cash rewards.
+    refs = db.query(Referral).filter(Referral.referrer_id == current_user.id,
+                                     Referral.ambassador_id.is_(None)).all()
 
     total      = len(refs)
     converted  = [r for r in refs if r.status == "converted"]
@@ -128,10 +131,20 @@ def convert_referral(
 
     if ref.referrer_id == referred_user.id:
         return {"message":"Self referral blocked"}
+    if ref.ambassador_id is not None:
+        # Ambassador programme: record the upgrade, but no cash reward and no personal tier credit.
+        ref.status           = "converted"
+        ref.plan_converted   = plan
+        ref.reward_amount    = 0.0
+        ref.referred_user_id = referred_user_id
+        ref.converted_at     = datetime.utcnow()
+        db.flush()
+        return {"message": "Ambassador referral converted", "reward": 0.0}
     # Calculate reward based on referrer's current tier
     referrer_refs = db.query(func.count(Referral.id)).filter(
         Referral.referrer_id == ref.referrer_id,
-        Referral.status == "converted"
+        Referral.status == "converted",
+        Referral.ambassador_id.is_(None),
     ).scalar() or 0
 
     tier   = get_tier(referrer_refs)
@@ -161,7 +174,7 @@ def get_leaderboard(db: Session = Depends(get_db)):
             func.count(Referral.id).label("converted"),
             func.sum(Referral.reward_amount).label("earned"),
         )
-        .filter(Referral.status == "converted")
+        .filter(Referral.status == "converted", Referral.ambassador_id.is_(None))
         .group_by(Referral.referrer_id)
         .order_by(func.count(Referral.id).desc())
         .limit(10)

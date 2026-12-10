@@ -110,7 +110,14 @@ def _today() -> date:
 
 
 def _payload(db: Session, request: Request, user) -> dict:
-    return {**svc.overview(db, _api_base(request), _today()),
+    data = svc.overview(db, _api_base(request), _today())
+    if has_permission(db, user, 'partners:read'):
+        # Joint campaigns (M4): name the partners on each campaign for people who can see partnerships.
+        from backend.app.services.partnerships import partners_by_campaign
+        joint = partners_by_campaign(db)
+        for campaign in data.get('campaigns', []):
+            campaign['partners'] = joint.get(campaign['id'], [])
+    return {**data,
             'can_manage': has_permission(db, user, 'marketing:manage'),
             'can_approve': has_permission(db, user, 'marketing:approve')}
 
@@ -247,7 +254,8 @@ def follow(code: str, request: Request, ch: str | None = None, to: str | None = 
     * campaign (approved and live): the site with the campaign's UTM tags;
     * community (active): ``?to=join`` goes to the community's own invite link and counts a join
       click; otherwise the site with utm_medium=community;
-    * community activity (not cancelled): the site with utm_medium=community_event.
+    * community activity (not cancelled): the site with utm_medium=community_event;
+    * partner (active): the site with utm_medium=partner.
     Unknown or inactive codes go to the home page uncounted."""
     from backend.app.services import community as community_svc
     code = (code or '').lower()[:40]
@@ -270,4 +278,6 @@ def follow(code: str, request: Request, ch: str | None = None, to: str | None = 
     if kind == 'community':
         return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, item.code, item.platform, 'community'),
                                 status_code=302)
+    if kind == 'partner':
+        return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, item.code, None, 'partner'), status_code=302)
     return RedirectResponse(svc.landing_url(settings.FRONTEND_URL, item.code, None, 'community_event'), status_code=302)

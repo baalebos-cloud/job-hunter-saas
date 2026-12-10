@@ -278,3 +278,28 @@ def test_erasure(ctx):
     erase_user(db, db.query(User).filter_by(email=LEAD).one(), requested_by='test')
     db.expire_all()
     assert db.query(AmbassadorApplication).one().reviewed_by is None
+
+
+def test_ambassador_sign_ups_earn_no_personal_cash_reward(ctx):
+    """Codex P1 on #114: an upgrade by someone who joined through an ambassador code must not
+    pay the personal referral programme's cash reward or count toward its tiers and leaderboard."""
+    from backend.app.routes.referral import convert_referral
+    client, db, _ = ctx
+    amb = approved_ambassador(client, db)
+    train(client, amb)
+    personal = client.get('/api/v1/referral/stats', headers=auth('ada.student@example.org')).json()['ref_code']
+    via_ambassador = signup(client, db, 'campus@example.org', ref=amb.code)
+    via_personal = signup(client, db, 'neighbour@example.org', ref=personal)
+    assert db.query(Referral).count() == 2
+    convert_referral(via_ambassador.id, 'pro', db)
+    convert_referral(via_personal.id, 'pro', db)
+    db.commit()
+    amb_ref = db.query(Referral).filter(Referral.ambassador_id == amb.id).one()
+    own_ref = db.query(Referral).filter(Referral.ambassador_id.is_(None)).one()
+    assert amb_ref.status == 'converted' and amb_ref.plan_converted == 'pro' and amb_ref.reward_amount == 0
+    assert own_ref.status == 'converted' and own_ref.reward_amount > 0
+    stats = client.get('/api/v1/referral/stats', headers=auth('ada.student@example.org')).json()
+    assert stats['total'] == 1 and stats['converted'] == 1
+    assert stats['total_earned'] == stats['pending_payout'] == own_ref.reward_amount
+    board = client.get('/api/v1/referral/leaderboard').json()
+    assert [row['converted'] for row in board] == [1]
