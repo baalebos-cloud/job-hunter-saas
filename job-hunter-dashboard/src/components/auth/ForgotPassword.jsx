@@ -1,14 +1,42 @@
-// =============================================================================
-// job-hunter-dashboard/src/components/auth/ForgotPassword.jsx  — NEW FILE
-// =============================================================================
-import React, { useEffect, useState } from 'react';
+/* eslint-disable react/prop-types -- the project does not use the prop-types package */
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { errorText } from '../../lib/session';
-import BrandLogo from '../brand/BrandLogo';
+import AuthShell, { AsideEyebrow, ErrorNote, Spinner } from './AuthShell';
+import { buttonCls, fieldCls, labelCls, linkCls } from './authStyles';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
-const inputCls = 'w-full px-4 py-3.5 rounded-2xl border-2 border-slate-800 bg-slate-900 outline-none focus:border-emerald-500 transition-all text-white font-semibold text-sm placeholder:text-slate-600';
-const labelCls = 'block text-xs font-black uppercase tracking-widest text-slate-500 mb-2';
+const outlineCls = 'w-full rounded-[10px] border border-[#d6d3cc] bg-white py-3 text-[15px] font-semibold text-[#0b1324] hover:border-[#0b1324] disabled:opacity-60 disabled:cursor-not-allowed transition';
+
+// The three steps of account recovery, shown beside the form and on the "check your email" screen.
+const STEPS = [
+  ['Enter your email', 'Use the address you sign in with.'],
+  ['Open the link we send', 'Subject: "Reset your Baalebos password". It works once and expires in 1 hour.'],
+  ['Choose a new password', 'For your security, this signs you out on your other devices.'],
+];
+
+function Steps({ current = 0 }) {
+  return (
+    <ol className="space-y-5">
+      {STEPS.map(([title, text], i) => {
+        const done = i < current;
+        const active = i === current;
+        return (
+          <li key={title} className="flex gap-4">
+            <span aria-hidden="true" className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold ${
+              done ? 'bg-emerald-700 text-white' : active ? 'bg-[#0b1324] text-white' : 'border border-[#d6d3cc] bg-white text-slate-500'}`}>
+              {done ? '✓' : i + 1}
+            </span>
+            <div>
+              <p className={`text-[15px] font-semibold ${active || done ? 'text-[#0b1324]' : 'text-slate-500'}`}>{title}</p>
+              <p className="mt-0.5 text-[14px] text-slate-600">{text}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function ForgotPassword() {
   const [email, setEmail]     = useState('');
@@ -37,105 +65,52 @@ export default function ForgotPassword() {
   };
   const handleSubmit = async (e) => { e.preventDefault(); await request(); };
   const resend = async () => { if (await request()) setResent(true); };
+  const changeEmail = () => { setSent(false); setResent(false); setError(''); setWait(0); };
+
+  const aside = (
+    <>
+      <AsideEyebrow>Account recovery</AsideEyebrow>
+      <p className="mt-4 mb-10 text-[28px] leading-snug font-semibold tracking-tight">Three short steps and you&apos;re back in.</p>
+      <Steps current={sent ? 1 : 0} />
+    </>
+  );
 
   if (sent) return (
-    <div className="app-canvas min-h-screen w-full flex items-center justify-center p-8"
-      style={{ fontFamily: "'Inter', sans-serif" }}>
-      <div className="app-canvas-mesh" />
-      <div className="app-canvas-grain" />
-      <div className="max-w-md w-full relative z-10 text-center">
-        <div className="w-20 h-20 bg-emerald-500/10 border-2 border-emerald-500/30 rounded-full flex items-center justify-center mx-auto mb-6">
-          <svg className="w-9 h-9 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-        </div>
-        <h1 className="text-3xl font-black text-white mb-3"
-          style={{ fontFamily: "'Playfair Display', serif" }}>Check your inbox</h1>
-        <p className="text-slate-400 text-base leading-relaxed mb-6">
-          If <span className="text-emerald-400 font-bold">{email}</span> is registered,
-          we've sent a password reset link. Check your inbox and spam folder.
-        </p>
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 text-left mb-6">
-          <p className="text-xs font-black text-slate-500 uppercase tracking-widest mb-3">What to do next</p>
-          {[
-            'Open the email from Baalebos (subject: "Reset your Baalebos password")',
-            'Not there after a minute? Check your spam or promotions folder',
-            'Choose a new password. The link expires in 1 hour and works once',
-          ].map((step, i) => (
-            <div key={step} className="flex gap-3 mb-2 last:mb-0">
-              <span className="shrink-0 w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold flex items-center justify-center">{i + 1}</span>
-              <p className="text-sm text-slate-300 font-medium">{step}</p>
-            </div>
-          ))}
-        </div>
-        {error && <p role="alert" className="text-sm text-rose-400 mb-4">{error}</p>}
-        {resent && !error && <p role="status" className="text-sm text-emerald-400 mb-4">We sent a new link. Only the newest link works.</p>}
-        <button type="button" onClick={resend} disabled={wait > 0 || loading}
-          className="block w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold py-3.5 rounded-2xl text-sm mb-3 transition-all">
-          {loading ? 'Sending…' : wait > 0 ? `Didn't get it? Resend in ${wait}s` : "Didn't get it? Resend the link"}
-        </button>
-        <a href="/login"
-          className="block w-full border-2 border-slate-800 hover:border-emerald-500/50 text-slate-400 hover:text-white font-black py-4 rounded-2xl text-sm uppercase tracking-widest transition-all text-center">
-          ← Back to Login
-        </a>
+    <AuthShell title="Check your email" aside={aside}
+      intro={<>If an account uses <b className="font-semibold text-[#0b1324] break-all">{email.trim()}</b>, we&apos;ve sent it a link to reset your password.</>}>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <div className="rounded-[12px] border border-[#e2ddd2] bg-white p-5 text-[14.5px] text-slate-700">
+        <p className="font-semibold text-[#0b1324]">Can&apos;t find it?</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>Give it a minute, then check your spam or promotions folder.</li>
+          <li>Make sure you typed the address you sign in with.</li>
+          <li>The link works once and expires in 1 hour.</li>
+        </ul>
       </div>
-    </div>
+      {resent && !error && <p role="status" className="mt-4 text-[14px] text-emerald-800">We sent a new link. Only the newest link works.</p>}
+      <div className="mt-6 space-y-3">
+        <button type="button" onClick={resend} disabled={wait > 0 || loading} className={outlineCls}>
+          {loading ? <><Spinner />Sending…</> : wait > 0 ? `Resend the link in ${wait}s` : 'Resend the link'}
+        </button>
+        <a href="/login" className={`${buttonCls} block text-center`}>Back to sign in</a>
+      </div>
+      <p className="mt-6 text-[14.5px] text-slate-600">Wrong address? <button type="button" onClick={changeEmail} className={linkCls}>Use a different email</button></p>
+    </AuthShell>
   );
 
   return (
-    <div className="app-canvas min-h-screen w-full flex items-center justify-center p-8"
-      style={{ fontFamily: "'Inter', sans-serif" }}>
-      <div className="app-canvas-mesh" />
-      <div className="app-canvas-grain" />
-      <div className="w-full max-w-md relative z-10">
-
-        {/* Logo */}
-        <div className="flex items-center gap-3 mb-10">
-          <div>
-            <BrandLogo height={28} reverse />
-            <div className="text-emerald-400 text-[10px] font-bold uppercase tracking-[0.2em]">AI Talent Infrastructure</div>
-          </div>
+    <AuthShell title="Reset your password" aside={aside}
+      intro="Enter the email you use for Baalebos and we'll send you a link to choose a new password.">
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label className={labelCls} htmlFor="forgot-email">Email</label>
+          <input id="forgot-email" type="email" required autoComplete="email" autoFocus placeholder="you@example.com" className={fieldCls}
+            value={email} onChange={e => setEmail(e.target.value)} />
         </div>
-
-        <div className="mb-8">
-          <h1 className="text-3xl font-black text-white mb-2"
-            style={{ fontFamily: "'Playfair Display', serif" }}>Forgot your password?</h1>
-          <p className="text-slate-400 text-sm font-medium">
-            Enter your email address and we'll send you a reset link.
-          </p>
-        </div>
-
-        {error && (
-          <div className="mb-6 p-4 bg-rose-500/10 border border-rose-500/30 text-rose-400 rounded-2xl text-sm font-bold">
-            ⚠️ {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className={labelCls}>Email Address</label>
-            <input type="email" required placeholder="you@example.com" className={inputCls}
-              value={email} onChange={e => setEmail(e.target.value)} />
-          </div>
-
-          <button type="submit" disabled={loading}
-            className="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-emerald-500 active:scale-[0.98] transition-all shadow-xl shadow-emerald-600/20 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed">
-            {loading ? (
-              <span className="flex items-center justify-center gap-2">
-                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                </svg>
-                Sending...
-              </span>
-            ) : 'Send Reset Link →'}
-          </button>
-        </form>
-
-        <div className="mt-6 pt-6 border-t border-slate-800 text-center">
-          <a href="/login" className="text-sm font-black text-slate-500 hover:text-white transition-colors">
-            ← Back to Login
-          </a>
-        </div>
-      </div>
-    </div>
+        <button type="submit" disabled={loading} className={buttonCls}>{loading ? <><Spinner />Sending…</> : 'Send reset link'}</button>
+      </form>
+      <p className="mt-6 text-[14.5px] text-slate-600">Remembered it? <a href="/login" className={linkCls}>Sign in</a></p>
+    </AuthShell>
   );
 }
