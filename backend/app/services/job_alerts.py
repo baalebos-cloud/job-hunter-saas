@@ -14,6 +14,7 @@ import html
 from urllib.parse import quote
 
 from backend.app.core.config import settings
+from backend.app.utils.email import brand_logo_html
 
 MAX_JOBS = 10
 FREQUENCIES = ("daily", "weekly")
@@ -141,7 +142,7 @@ def build_digest(user, ranked: list[tuple], frequency: str) -> dict:
 <body style="margin:0;background:#f1f5f9;padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px">
-<tr><td style="padding:22px 24px 4px;font-family:Arial,sans-serif;font-size:18px;font-weight:800;color:#0f172a">baalebos<span style="color:#10b981">.</span></td></tr>
+<tr><td style="padding:22px 24px 4px;font-family:Arial,sans-serif;font-size:18px;font-weight:800;color:#0f172a">{brand_logo_html()}</td></tr>
 <tr><td style="padding:4px 24px 20px;font-family:Arial,sans-serif">
 <p style="margin:8px 0 4px;font-size:15px;color:#0f172a">Hi {e(first)},</p>
 <p style="margin:0;font-size:14px;color:#475569">{len(ranked)} new {'job' if len(ranked) == 1 else 'jobs'} since your last {'weekly' if frequency == 'weekly' else 'daily'} alert match <strong>{e(criteria)}</strong>, best match first.</p>

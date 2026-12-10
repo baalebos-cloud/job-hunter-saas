@@ -15,6 +15,16 @@ from email.mime.base import MIMEBase
 from email import encoders
 from backend.app.core.config import settings
 
+
+def brand_logo_html(reverse: bool = False, height: int = 32, center: bool = False) -> str:
+    """The Baalebos logo for email headers, as a hosted PNG (SVG is not shown by Gmail or Outlook)."""
+    name = "logo-email-reverse.png" if reverse else "logo-email.png"
+    src = f"{settings.FRONTEND_URL.rstrip('/')}/brand/{name}"
+    width = round(height * 5.63)
+    margin = "0 auto" if center else "0"
+    return (f'<img src="{src}" width="{width}" height="{height}" alt="Baalebos" '
+            f'style="display:block;border:0;outline:none;margin:{margin};height:{height}px;width:{width}px;">')
+
 logger = logging.getLogger(__name__)
 
 
@@ -147,8 +157,8 @@ def send_verification_email(to_email: str, token: str, full_name: str = "") -> b
 
         <!-- Header -->
         <div style="background:#0f172a;border-radius:16px;padding:32px;text-align:center;margin-bottom:24px;">
-          <h1 style="color:#10b981;font-size:22px;margin:0;letter-spacing:-0.5px;">BAALEBOS CLOUD</h1>
-          <p style="color:#94a3b8;font-size:11px;margin:6px 0 0;letter-spacing:2px;text-transform:uppercase;">AI Talent Infrastructure</p>
+          {brand_logo_html(reverse=True, height=32, center=True)}
+          <p style="color:#94a3b8;font-size:11px;margin:12px 0 0;letter-spacing:2px;text-transform:uppercase;">AI Talent Infrastructure</p>
         </div>
 
         <!-- Body -->
@@ -219,8 +229,8 @@ def send_welcome_email(to_email: str, full_name: str = "") -> bool:
       <div style="max-width:600px;margin:0 auto;">
 
         <div style="background:#0f172a;border-radius:16px;padding:32px;text-align:center;margin-bottom:24px;">
-          <h1 style="color:#10b981;font-size:22px;margin:0;letter-spacing:-0.5px;">BAALEBOS CLOUD</h1>
-          <p style="color:#94a3b8;font-size:11px;margin:6px 0 0;letter-spacing:2px;text-transform:uppercase;">AI Talent Infrastructure</p>
+          {brand_logo_html(reverse=True, height=32, center=True)}
+          <p style="color:#94a3b8;font-size:11px;margin:12px 0 0;letter-spacing:2px;text-transform:uppercase;">AI Talent Infrastructure</p>
         </div>
 
         <div style="background:#ffffff;border-radius:16px;padding:32px;border:1px solid #e2e8f0;">
@@ -268,7 +278,7 @@ def send_password_reset_email(to_email: str, token: str, full_name: str = "", ho
     html_content = f"""<!DOCTYPE html><html><head><meta charset="utf-8"></head>
 <body style="font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:32px 16px;margin:0;">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:32px;">
-    <div style="font-weight:800;color:#0f172a;font-size:18px;margin-bottom:20px;">baalebos<span style="color:#10b981;">.</span></div>
+    <div style="margin-bottom:20px;">{brand_logo_html()}</div>
     <h1 style="font-size:20px;color:#0f172a;margin:0 0 12px;">Reset your password</h1>
     <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi {name}, we received a request to reset the password for your Baalebos account. This link works once and expires in {expiry}.</p>
     <p style="margin:0 0 24px;"><a href="{reset_url}" style="display:inline-block;background:#047857;color:#ffffff;font-weight:600;font-size:15px;padding:12px 22px;border-radius:10px;text-decoration:none;">Choose a new password</a></p>

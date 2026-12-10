@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import BrandLogo from './brand/BrandLogo';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
 
@@ -87,12 +88,7 @@ export default function ReferralDashboard() {
       <nav className="sticky top-0 z-40 border-b border-slate-200/60 bg-slate-50/90 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
           <a href="/" className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center shadow-lg shadow-emerald-500/30">
-              <svg className="w-5 h-5 text-slate-900" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z"/>
-              </svg>
-            </div>
-            <span className="font-black text-slate-900 text-base tracking-tight">BAALEBOS CLOUD</span>
+            <BrandLogo height={26} />
           </a>
           <div className="flex items-center gap-3">
             <a href="/" className="text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors px-4 py-2">← Dashboard</a>

@@ -1,4 +1,5 @@
 /* eslint-disable react/prop-types -- the project does not use the prop-types package */
+import BrandLogo from '../brand/BrandLogo';
 // Shared frame for sign-in and sign-up pages: the landing page's look (warm paper,
 // wordmark, ink buttons), the form on the left and a quiet side panel on the right.
 
@@ -23,7 +24,7 @@ export default function AuthShell({ children, aside, asideTone = 'sand', employe
       style={{ fontFamily: "'Inter Tight', Inter, Arial, sans-serif" }}>
       <main className="flex flex-col px-5 sm:px-12 lg:px-20 py-8 min-w-0">
         <div className="flex items-center gap-3">
-          <a href="/" className="text-[22px] font-extrabold tracking-tight">baalebos<span className="text-emerald-500">.</span></a>
+          <a href="/" aria-label="Baalebos home"><BrandLogo height={30} /></a>
           {employer && <span className="rounded-full border border-slate-300 px-2.5 py-0.5 text-[12px] font-semibold text-slate-700">For employers</span>}
         </div>
         <div className={`w-full ${wide ? 'max-w-[520px] py-12' : 'max-w-[400px] my-auto py-12'}`}>

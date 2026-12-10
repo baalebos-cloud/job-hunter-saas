@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { errorText } from '../../lib/session';
+import BrandLogo from '../brand/BrandLogo';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
@@ -85,13 +86,8 @@ export default function VerifyEmail() {
 
         {/* Logo */}
         <div className="flex items-center justify-center gap-3 mb-12">
-          <div className={`w-10 h-10 ${isHR ? 'bg-blue-500' : 'bg-emerald-500'} rounded-xl flex items-center justify-center shadow-lg`}>
-            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z"/>
-            </svg>
-          </div>
           <div className="text-left">
-            <div className="text-white font-black text-lg tracking-tight">BAALEBOS CLOUD</div>
+            <BrandLogo height={28} reverse />
             <div className={`${isHR ? 'text-blue-400' : 'text-emerald-400'} text-[10px] font-bold uppercase tracking-[0.2em]`}>
               {isHR ? 'HR Portal' : 'AI Talent Infrastructure'}
             </div>

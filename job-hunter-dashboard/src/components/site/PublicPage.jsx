@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types -- the project does not use the prop-types package */
 import SiteFooter from './SiteFooter';
+import BrandLogo from '../brand/BrandLogo';
 
 // Shell for public pages (About, Contact, legal): simple header, content, full footer.
 export default function PublicPage({ children }) {
@@ -8,7 +9,7 @@ export default function PublicPage({ children }) {
     <div className="site-shell min-h-screen flex flex-col bg-[#fbfaf7] text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
       <header className="border-b border-slate-200 bg-[#fbfaf7]/90 backdrop-blur sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center gap-6">
-          <a href="/" className="text-xl font-extrabold tracking-tight">baalebos<span className="text-emerald-500">.</span></a>
+          <a href="/" aria-label="Baalebos home"><BrandLogo height={28} /></a>
           <nav className="hidden sm:flex gap-6 text-sm text-slate-600 flex-1" aria-label="Site">
             <a href="/pricing" className="hover:text-slate-900">Pricing</a><a href="/about" className="hover:text-slate-900">About</a>
             <a href="/contact" className="hover:text-slate-900">Contact</a>

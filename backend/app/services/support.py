@@ -12,6 +12,7 @@ import html
 import logging
 
 from backend.app.core.config import settings
+from backend.app.utils.email import brand_logo_html
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ def _layout(title: str, body_html: str) -> str:
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"></head>
 <body style="font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:32px 16px;margin:0;">
   <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;">
-    <div style="font-weight:800;color:#0f172a;font-size:18px;margin-bottom:18px;">baalebos<span style="color:#10b981;">.</span></div>
+    <div style="margin-bottom:18px;">{brand_logo_html()}</div>
     <h1 style="font-size:18px;color:#0f172a;margin:0 0 14px;">{html.escape(title)}</h1>
     {body_html}
     <p style="color:#94a3b8;font-size:12px;margin-top:28px;border-top:1px solid #f1f5f9;padding-top:14px;">
