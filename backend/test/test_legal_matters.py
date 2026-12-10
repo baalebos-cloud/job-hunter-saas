@@ -197,7 +197,13 @@ def test_hold_blocks_deletion_and_only_closed_matters_can_be_deleted(ctx):
     assert r.status_code == 200 and r.json() == {'deleted': f'LM-{mid:04d}'}
     assert db.query(LegalMatter).count() == 0 and db.query(LegalMatterFile).count() == 0
     assert db.query(LegalMatterEvent).count() == 0
-    assert ('legal.matter_deleted', {'ref': f'LM-{mid:04d}', 'kind': 'dispute', 'files_deleted': 1}) in audit
+    deleted = next(d for a, d in audit if a == 'legal.matter_deleted')
+    assert {k: deleted[k] for k in ('ref', 'kind', 'files_deleted')} == {'ref': f'LM-{mid:04d}', 'kind': 'dispute',
+                                                                         'files_deleted': 1}
+    # Kept for the monthly summary: action names and times only.
+    assert {a for a, _ in deleted['lifecycle']['events']} <= {'opened', 'closed', 'reopened', 'hold_placed',
+                                                                'hold_lifted', 'file_downloaded'}
+    assert 'Chargeback' not in str(deleted)
 
 
 def test_erasing_a_staff_member_keeps_the_matter(ctx):
