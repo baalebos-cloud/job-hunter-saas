@@ -175,3 +175,58 @@ def test_feedback_is_exported_and_erased(ctx):
     assert privacy.export_user_data(db, user)['feedback'] == [{'month': MONTH, 'rating': 4, 'comment': 'Good'}]
     counts = privacy.erase_user(db, user)
     assert counts['deleted']['feedback'] == 1 and db.query(UserFeedback).count() == 0
+
+
+def test_counter_increments_are_not_lost_under_concurrency(tmp_path):
+    """Many sessions adding to the same day's counter at once: every increment lands."""
+    import threading
+    from backend.app.models import growth
+    engine = create_engine(f'sqlite:///{tmp_path}/c.db', connect_args={'check_same_thread': False, 'timeout': 30})
+    Base.metadata.create_all(engine, tables=[GrowthCounter.__table__])
+    Session = sessionmaker(bind=engine)
+    start = threading.Barrier(8)
+
+    def worker():
+        db = Session()
+        start.wait()
+        for _ in range(25):
+            growth.bump(db, 'active:jobseeker', day=TODAY)
+        db.close()
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    db = Session()
+    assert db.query(GrowthCounter).filter_by(kind='active:jobseeker', day=TODAY).one().count == 200
+    db.close(); engine.dispose()
+
+
+def test_counter_is_a_single_upsert_on_postgres():
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.dialects.postgresql import insert
+    stmt = insert(GrowthCounter).values(kind='k', day=TODAY, count=1)
+    sql = str(stmt.on_conflict_do_update(index_elements=['kind', 'day'],
+                                         set_={'count': GrowthCounter.count + stmt.excluded.count})
+              .compile(dialect=postgresql.dialect()))
+    assert 'ON CONFLICT (kind, day) DO UPDATE SET count = (growth_counters.count + excluded.count)' in sql
+
+
+def test_a_failed_count_is_retried_on_the_next_request(ctx, monkeypatch):
+    client, db, _ = ctx
+    from backend.app.models import growth
+
+    def boom(*a, **k):
+        raise RuntimeError('counter unavailable')
+    real_add = growth.add
+    monkeypatch.setattr(growth, 'add', boom)
+    assert client.get('/api/v1/feedback', headers=auth(SEEKER)).status_code == 200   # the request still works
+    db.expire_all()
+    assert db.query(User).filter_by(email=SEEKER).one().last_active_on is None
+    assert db.query(GrowthCounter).filter(GrowthCounter.kind == 'active:jobseeker').count() == 0
+    monkeypatch.setattr(growth, 'add', real_add)
+    client.get('/api/v1/feedback', headers=auth(SEEKER))
+    db.expire_all()
+    assert db.query(User).filter_by(email=SEEKER).one().last_active_on == TODAY
+    assert db.query(GrowthCounter).filter_by(kind='active:jobseeker', day=TODAY).one().count == 1
