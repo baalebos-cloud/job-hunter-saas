@@ -1,6 +1,7 @@
 // The public site footer: product, employers, company and legal links.
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import BrandLogo from '../brand/BrandLogo';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 // Documents without starter text are listed only once a version is published.
@@ -23,7 +24,7 @@ export default function SiteFooter() {
     <footer className="bg-white border-t border-slate-200 text-slate-600" style={{ fontFamily: 'Inter, sans-serif' }}>
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 grid grid-cols-2 md:grid-cols-[1.6fr_repeat(4,1fr)] gap-8">
         <div className="col-span-2 md:col-span-1">
-          <a href="/" className="text-xl font-extrabold tracking-tight text-slate-900">baalebos<span className="text-emerald-500">.</span></a>
+          <a href="/" aria-label="Baalebos home" className="inline-block"><BrandLogo height={28} /></a>
           <p className="mt-3 text-sm max-w-xs">Tailored resumes and honest job matching for tech talent everywhere.</p>
         </div>
         {columns.map(([title, links]) => (

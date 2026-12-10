@@ -5,6 +5,7 @@ import HelpWidget from '../support/HelpWidget';
 import LegalNoticeBanner from '../legal/LegalNoticeBanner';
 import axios from 'axios';
 import { assetUrl, signOut } from '../../lib/session';
+import BrandLogo from '../brand/BrandLogo';
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const links = [['Dashboard','/',LayoutDashboard],['Resume workspace','/optimizer',FileText],['My resumes','/resumes',Files],['Resume Studio','/studio',PenLine],['Jobs','/jobs',Briefcase],['Applications','/applications',ListChecks],['Referrals','/referral',Gift],['My profile','/profile',UserRound],['Plans','/pricing',CreditCard],['Settings','/settings',Settings],['Help & support','/help',LifeBuoy]];
 // `full`: the page draws its own header and spacing edge to edge (Resume Studio); the app
@@ -20,7 +21,7 @@ export default function DashboardLayout({children, full=false}) {
   return <div className="talent-shell min-h-screen min-h-[100dvh] flex bg-slate-50 text-slate-900">
     {open&&<button aria-label="Close navigation" className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={()=>setOpen(false)}/>}
     <aside className={`fixed lg:sticky top-0 h-screen h-[100dvh] w-64 bg-white border-r border-slate-200 flex flex-col z-50 shrink-0 transition-transform ${open?'translate-x-0':'-translate-x-full lg:translate-x-0'}`}>
-      <div className="p-7 flex items-center justify-between"><Link to="/" className="text-xl font-bold tracking-tight">baalebos<span className="text-emerald-600">.</span></Link><button className="lg:hidden" aria-label="Close navigation" onClick={()=>setOpen(false)}><X size={20}/></button></div>
+      <div className="p-7 flex items-center justify-between"><Link to="/" aria-label="Baalebos home"><BrandLogo height={26} /></Link><button className="lg:hidden" aria-label="Close navigation" onClick={()=>setOpen(false)}><X size={20}/></button></div>
       <nav className="px-3 space-y-1 overflow-y-auto flex-1" aria-label="Main navigation">{nav.map(([label,path,Icon])=><Link key={path} to={path} aria-current={pathname===path?'page':undefined} className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium ${pathname===path?'bg-emerald-50 text-emerald-800':'text-slate-600 hover:bg-slate-50'}`}><Icon size={19}/>{label}</Link>)}</nav>
       <div className="p-4 border-t border-slate-100 flex gap-3 items-center">{profile?.photo_url?<img src={assetUrl(profile.photo_url)} alt="" className="rounded-full w-9 h-9 object-cover"/>:<div className="rounded-full bg-emerald-100 w-9 h-9 flex items-center justify-center text-emerald-800 font-semibold">{(profile?.full_name||'B').slice(0,1)}</div>}<Link to="/profile" className="truncate text-sm flex-1">{profile?.full_name||'Your account'}</Link><button aria-label="Sign out" onClick={()=>signOut(axios)}><LogOut size={18}/></button></div>
     </aside>

@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types -- the project does not use the prop-types package */
 import SEO from '../SEO';
 import SiteFooter from './SiteFooter';
+import BrandLogo from '../brand/BrandLogo';
 
 // The public landing page. Every claim here matches what the product does today;
 // the hero resume uses only details from the founder's own resume.
@@ -77,7 +78,7 @@ export default function LandingPage() {
       <SEO path="/" description="Baalebos tailors your resume to every job you apply for, using only your real experience, and shows how well you match before you apply." />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#fbfaf7]/90 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-8 px-5 sm:px-8">
-          <a href="/" className="text-[22px] font-extrabold tracking-tight" style={display}>baalebos<span className="text-emerald-500">.</span></a>
+          <a href="/" aria-label="Baalebos home" className="shrink-0"><BrandLogo height={30} /></a>
           <nav className="hidden flex-1 gap-7 text-[15px] text-slate-600 md:flex" aria-label="Main">
             <a href="#how" className="hover:text-slate-900">How it works</a><a href="#honest" className="hover:text-slate-900">Nothing invented</a>
             <a href="#employers" className="hover:text-slate-900">For employers</a><a href="#pricing" className="hover:text-slate-900">Pricing</a>

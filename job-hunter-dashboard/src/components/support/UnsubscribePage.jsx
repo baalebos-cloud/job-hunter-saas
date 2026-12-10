@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { errorText } from '../../lib/session';
+import BrandLogo from '../brand/BrandLogo';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
@@ -22,7 +23,7 @@ export default function UnsubscribePage() {
   return (
     <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 text-center" role="status">
-        <div className="text-xl font-bold tracking-tight mb-6">baalebos<span className="text-emerald-600">.</span></div>
+        <div className="mb-6"><BrandLogo height={26} /></div>
         {state === 'working' && <p className="text-slate-600">Turning off job alerts…</p>}
         {state === 'done' && (
           <>

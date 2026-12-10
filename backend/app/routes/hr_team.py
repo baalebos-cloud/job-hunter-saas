@@ -106,7 +106,7 @@ def _send_invite(inviter: str, company: str, row: CompanyMember, raw_token: str)
     role = ROLE_LABELS.get(row.role, row.role)
     html = f"""<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#fbfaf7;padding:32px 16px;color:#0b1324">
 <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e7e3da;border-radius:12px;padding:28px">
-<p style="font-size:18px;font-weight:800;margin:0 0 16px">baalebos<span style="color:#10b981">.</span></p>
+<div style="margin:0 0 16px">{email.brand_logo_html()}</div>
 <h1 style="font-size:20px;margin:0 0 12px">{escape(inviter)} invited you to join {escape(company)} on Baalebos</h1>
 <p style="font-size:14px;line-height:1.6;margin:0 0 20px">You’ll join as <strong>{escape(role)}</strong> and work on
 {escape(company)}’s jobs and applicants with the rest of the hiring team.</p>

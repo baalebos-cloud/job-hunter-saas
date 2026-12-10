@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { CheckCircle2, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import { errorText, signOut } from '../../lib/session';
+import BrandLogo from '../brand/BrandLogo';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const KEY = 'staffInvite';
@@ -48,7 +49,7 @@ export default function StaffInvite() {
   const shell = (children) => (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-6" style={{ fontFamily: 'Inter, sans-serif' }}>
       <main className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl p-7 shadow-sm">
-        <a href="/" className="text-lg font-bold">baalebos<span className="text-emerald-600">.</span></a>
+        <a href="/" aria-label="Baalebos home"><BrandLogo height={26} /></a>
         <div className="mt-6">{children}</div>
       </main>
     </div>);
