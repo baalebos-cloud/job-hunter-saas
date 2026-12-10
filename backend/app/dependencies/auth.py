@@ -56,4 +56,31 @@ def get_current_user(request: Request, token: str = Depends(oauth2_scheme), db: 
     request.state.actor = SimpleNamespace(id=user.id, email=user.email, role=getattr(user, 'role', None),
                                           is_hr=bool(getattr(user, 'is_hr', False)))
     request.state.token_claims = payload
+    _mark_active(db, user)
     return user
+
+
+def _mark_active(db: Session, user: User) -> None:
+    """Count the account once per UTC day in the daily active-user counters (M5).
+
+    Staff accounts are not counted. The conditional update makes the count exact
+    even when two requests arrive at once; nothing about the request is stored.
+    Never raises: counting must not break the request."""
+    if getattr(user, 'role', None):
+        return
+    from datetime import datetime
+    today = datetime.utcnow().date()
+    if user.last_active_on == today:
+        return
+    try:
+        from sqlalchemy import or_, update
+        from backend.app.models import growth
+        result = db.execute(update(User).where(User.id == user.id,
+                                               or_(User.last_active_on.is_(None), User.last_active_on != today))
+                            .values(last_active_on=today).execution_options(synchronize_session=False))
+        db.commit()
+        user.last_active_on = today
+        if result.rowcount == 1:
+            growth.bump(db, 'active:employer' if user.is_hr else 'active:jobseeker', day=today)
+    except Exception:
+        db.rollback()

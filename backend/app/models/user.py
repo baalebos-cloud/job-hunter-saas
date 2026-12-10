@@ -1,7 +1,7 @@
 # =============================================================================
 # backend/app/models/user.py
 # =============================================================================
-from sqlalchemy import JSON, Index, Column, Integer, String, DateTime, Text, ForeignKey, Boolean, Float, LargeBinary
+from sqlalchemy import JSON, Index, Column, Integer, String, DateTime, Text, ForeignKey, Boolean, Float, LargeBinary, Date
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from backend.app.database import Base
@@ -79,6 +79,9 @@ class User(Base):
     last_login_at        = Column(DateTime, nullable=True)
     last_login_ip        = Column(String(64), nullable=True)
     last_login_location  = Column(String(128), nullable=True)
+    # Day of the account's last authenticated request (UTC). Used once a day to count
+    # daily active users; no history per person is kept.
+    last_active_on       = Column(Date, nullable=True, index=True)
     # Two-step verification (TOTP). The secret is encrypted at rest; recovery
     # codes are stored as SHA-256 hashes and consumed on use.
     totp_secret          = Column(String(255), nullable=True)

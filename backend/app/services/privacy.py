@@ -91,6 +91,12 @@ def _partner_contact_export(db, user) -> list:
              'contact_phone': p.contact_phone} for p in rows]
 
 
+def _feedback_export(db, user) -> list:
+    from backend.app.models.feedback import UserFeedback
+    return [{'month': f.month, 'rating': f.rating, 'comment': f.comment}
+            for f in db.query(UserFeedback).filter(UserFeedback.user_id == user.id).order_by(UserFeedback.month)]
+
+
 def export_user_data(db, user) -> dict:
     """Machine-readable copy of everything held about ``user``."""
     from backend.app.models.application import Application
@@ -136,6 +142,7 @@ def export_user_data(db, user) -> dict:
         'notifications': [_row(e) for e in db.query(AutomationEvent).filter(AutomationEvent.recipient_id == user.id)],
         'ambassador': _ambassador_export(db, user),
         'partner_contact': _partner_contact_export(db, user),
+        'feedback': _feedback_export(db, user),
         'team': _team_export(db, user),
         'slack_support_requests': _slack_export(db, user),
         'active_sessions': [{'created_at': t.created_at.isoformat(), 'expires_at': t.expires_at.isoformat()}
@@ -261,6 +268,8 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
         counts['ambassador_applications'] = db.query(am.AmbassadorApplication).filter(
             func.lower(am.AmbassadorApplication.email) == user.email.lower()).delete(synchronize_session=False)
         from backend.app.models.partner import Partner, PartnerEvent
+        from backend.app.models.feedback import UserFeedback
+        counts['feedback'] = db.query(UserFeedback).filter(UserFeedback.user_id == user.id).delete(synchronize_session=False)
         # Where this person is a partner's contact, their contact details are cleared (the partner stays).
         counts['partner_contact'] = db.query(Partner).filter(func.lower(Partner.contact_email) == user.email.lower()).update(
             {Partner.contact_name: None, Partner.contact_email: None, Partner.contact_phone: None},
