@@ -40,6 +40,7 @@ from backend.app.routes import community as community_router
 from backend.app.routes import ambassadors as ambassadors_router
 from backend.app.routes import partnerships as partnerships_router
 from backend.app.routes import performance as performance_router
+from backend.app.routes import contract_hub as contract_hub_router
 from backend.app.routes import legal_summary as legal_summary_router
 from backend.app.routes import support as support_router
 from backend.app.routes import team as team_router
@@ -344,6 +345,9 @@ app.include_router(ambassadors_router.public_router, prefix="/api/v1/ambassadors
 app.include_router(partnerships_router.router, prefix="/api/v1/console/partners", tags=["Partnerships"])
 app.include_router(performance_router.router, prefix="/api/v1/console/performance", tags=["Performance"])
 app.include_router(performance_router.feedback_router, prefix="/api/v1/feedback", tags=["Feedback"])
+app.include_router(contract_hub_router.router, prefix="/api/v1/console/contract-hub", tags=["Contract hub"])
+app.include_router(contract_hub_router.member_router, prefix="/api/v1/contract-work", tags=["Contract work"])
+app.include_router(contract_hub_router.track_router, prefix="/api/v1/track", tags=["Tracking"])
 app.include_router(marketing_router.go_router, prefix="/api/v1/go", tags=["Marketing links"])
 app.include_router(governance_router.router, prefix="/api/v1/governance", tags=["Governance"])
 app.include_router(support_router.router, prefix="/api/v1/support", tags=["Support"])

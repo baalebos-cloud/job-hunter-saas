@@ -8,6 +8,7 @@ import GovernanceDashboard from './components/governance/GovernanceDashboard'
 import TalentOverview from './components/TalentOverview'
 import ApplicationsTable from './components/dashboard/ApplicationsTable'
 import JobBoard from './components/jobs/JobBoard'
+import ContractWorkPage from './components/jobs/ContractWorkPage'
 import ApplyPage from './components/jobs/ApplyPage'
 import ResumeUpload from './components/dashboard/ResumeUpload'
 import AtsResultView from './components/dashboard/AtsResultView'
@@ -472,6 +473,9 @@ function App() {
         } />
         <Route path="/jobs" element={
           <RequireAuth><DashboardLayout><JobsPage /></DashboardLayout></RequireAuth>
+        } />
+        <Route path="/contract-work" element={
+          <RequireAuth><DashboardLayout><ContractWorkPage /></DashboardLayout></RequireAuth>
         } />
         <Route path="/apply/:jobId" element={
           <RequireAuth><DashboardLayout><ApplyPage /></DashboardLayout></RequireAuth>
