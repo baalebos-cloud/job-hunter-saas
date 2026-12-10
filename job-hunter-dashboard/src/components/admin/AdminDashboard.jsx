@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, BadgeCheck, BarChart3, GraduationCap, Briefcase, Handshake, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, MessagesSquare, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
+import { Activity, BadgeCheck, BarChart3, GraduationCap, Briefcase, Handshake, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Globe2, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, MessagesSquare, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
 import { adminGet, adminPost, ago, message, needsMfaEnrollment } from './adminApi';
 import MfaSetup from './MfaSetup';
 import { Banner, Button, ConfirmDialog, Spinner } from './ui';
@@ -29,6 +29,7 @@ import CommunityTab from './tabs/CommunityTab';
 import AmbassadorsTab from './tabs/AmbassadorsTab';
 import PartnershipsTab from './tabs/PartnershipsTab';
 import PerformanceTab from './tabs/PerformanceTab';
+import ContractHubTab from './tabs/ContractHubTab';
 
 const GRAFANA_URL = import.meta.env.VITE_GRAFANA_URL || '';
 const TAB_ALIASES = { hr: 'employers', stats: 'overview', apps: 'jobs', automation: 'ops', ai: 'ops' };
@@ -48,6 +49,7 @@ const TABS = [
   ['employers', 'Employers', Building2, p => has(p, 'admin:access')],
   ['users', 'Users', Users, p => has(p, 'admin:access')],
   ['jobs', 'Jobs & applications', Briefcase, p => has(p, 'admin:access')],
+  ['contracthub', 'Contract work hub', Globe2, p => has(p, 'admin:access')],
   ['support', 'Support', LifeBuoy, p => has(p, 'support:manage')],
   ['slack', 'Slack', Hash, p => has(p, 'support:manage')],
   ['ops', 'Operations', Cpu, p => has(p, 'admin:access')],
@@ -68,7 +70,7 @@ const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', 
   marketing_manager: 'Marketing manager', community_manager: 'Community manager', ambassador_lead: 'Ambassador programme lead',
   partnerships_manager: 'Partnerships manager', growth_analyst: 'Growth analyst' };
 // One cheap call per first tab to learn whether two-step verification is still needed.
-const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', community: '/console/community', ambassadors: '/console/ambassadors', partners: '/console/partners', performance: '/console/performance', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
+const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', community: '/console/community', ambassadors: '/console/ambassadors', partners: '/console/partners', performance: '/console/performance', contracthub: '/console/contract-hub', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
 
 // A small heading before the first tab of a department group (for example Marketing).
 // eslint-disable-next-line react/prop-types
@@ -224,6 +226,7 @@ export default function AdminDashboard() {
         {tab === 'employers' && <EmployersTab notify={setToast} confirm={setDialog} onChanged={loadOverview} />}
         {tab === 'users' && <UsersTab notify={setToast} confirm={setDialog} focus={focus} duplicateCount={duplicateCount} onChanged={loadOverview} />}
         {tab === 'jobs' && <JobsTab notify={setToast} confirm={setDialog} />}
+        {tab === 'contracthub' && <ContractHubTab notify={setToast} confirm={setDialog} />}
         {tab === 'ops' && <OperationsTab system={sys} grafanaUrl={grafana} notify={setToast} onScrape={scrape} scraping={scraping} />}
         {tab === 'support' && <SupportTab notify={setToast} />}
         {tab === 'slack' && <SlackTab notify={setToast} />}
