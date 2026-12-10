@@ -63,9 +63,11 @@ def get_current_user(request: Request, token: str = Depends(oauth2_scheme), db: 
 def _mark_active(db: Session, user: User) -> None:
     """Count the account once per UTC day in the daily active-user counters (M5).
 
-    Staff accounts are not counted. The conditional update makes the count exact
-    even when two requests arrive at once; nothing about the request is stored.
-    Never raises: counting must not break the request."""
+    Staff accounts are not counted. The day is saved on the account and added to
+    the counter in one transaction: the conditional update lets only one request a
+    day through, the counter is a single upsert, and if either fails neither is
+    saved, so the next request counts the account. Nothing about the request is
+    stored. Never raises: counting must not break the request."""
     if getattr(user, 'role', None):
         return
     from datetime import datetime
@@ -78,9 +80,9 @@ def _mark_active(db: Session, user: User) -> None:
         result = db.execute(update(User).where(User.id == user.id,
                                                or_(User.last_active_on.is_(None), User.last_active_on != today))
                             .values(last_active_on=today).execution_options(synchronize_session=False))
+        if result.rowcount == 1:
+            growth.add(db, 'active:employer' if user.is_hr else 'active:jobseeker', day=today)
         db.commit()
         user.last_active_on = today
-        if result.rowcount == 1:
-            growth.bump(db, 'active:employer' if user.is_hr else 'active:jobseeker', day=today)
     except Exception:
         db.rollback()
