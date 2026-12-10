@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { errorText } from '../lib/session';
+import SEO from './SEO';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
@@ -159,6 +160,7 @@ export default function PricingPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14" style={{ fontFamily: "'Inter', sans-serif" }}>
+      <SEO path="/pricing" />
 
       <div className="text-center max-w-2xl mx-auto">
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">Plans and pricing</h1>

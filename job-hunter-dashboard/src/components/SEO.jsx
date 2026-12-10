@@ -1,34 +1,37 @@
+/* eslint-disable react/prop-types -- the project does not use the prop-types package */
 // =============================================================================
-// job-hunter-dashboard/src/components/SEO.jsx 
-// Per-page <title> and meta description for the SPA.
-// Since this is Vite + React Router (not Next.js), there's no built-in
-// file-based metadata system — this component fills that gap client-side.
+// job-hunter-dashboard/src/components/SEO.jsx
+// Per-page <title>, description, canonical address and share tags for the SPA.
+// Public pages take their text from src/seo/pages.js, the same list the build
+// uses to write per-page HTML and sitemap.xml, so both always agree.
 //
-// Usage: drop <SEO title="..." description="..." /> at the top of any page
-// component's return block.
+// Usage: <SEO path="/pricing" /> for a page in that list, or
+//        <SEO path="/x" title="..." description="..." noindex /> otherwise.
 // =============================================================================
 import { Helmet } from 'react-helmet-async';
+import { DEFAULT_DESCRIPTION, PAGES, SITE_URL, fullTitle } from '../seo/pages';
 
-export default function SEO({
-  title,
-  description = 'Baalebos Cloud uses AI to analyze your resume against any job description, score your ATS compatibility, and match you with live remote jobs globally. Free to use.',
-  path = '',
-}) {
-  const fullTitle = title ? `${title} | Baalebos Cloud` : 'Baalebos Cloud — AI Resume Optimizer & Job Matching Platform';
-  const url = `https://www.baalebo.xyz${path}`;
+export default function SEO({ title, description, path = '', noindex }) {
+  const listed = PAGES.find(p => p.path === path);
+  const pageTitle = fullTitle(title ?? listed?.title ?? '');
+  const text = description ?? listed?.description ?? DEFAULT_DESCRIPTION;
+  const hidden = noindex ?? listed?.noindex ?? false;
+  const url = `${SITE_URL}${path || '/'}`;
 
   return (
     <Helmet>
-      <title>{fullTitle}</title>
-      <meta name="description" content={description} />
+      <title>{pageTitle}</title>
+      <meta name="description" content={text} />
+      <meta name="robots" content={hidden ? 'noindex, follow' : 'index, follow'} />
       <link rel="canonical" href={url} />
 
-      <meta property="og:title" content={fullTitle} />
-      <meta property="og:description" content={description} />
+      <meta property="og:title" content={pageTitle} />
+      <meta property="og:description" content={text} />
       <meta property="og:url" content={url} />
 
-      <meta name="twitter:title" content={fullTitle} />
-      <meta name="twitter:description" content={description} />
+      <meta name="twitter:title" content={pageTitle} />
+      <meta name="twitter:description" content={text} />
+      <meta name="twitter:url" content={url} />
     </Helmet>
   );
 }

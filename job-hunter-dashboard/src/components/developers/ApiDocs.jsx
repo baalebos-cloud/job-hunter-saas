@@ -28,7 +28,7 @@ const SECTIONS = [['auth', 'Authentication'], ['limits', 'Limits'], ['jobs', 'Jo
 export default function ApiDocs() {
   return (
     <div className="max-w-4xl">
-      <SEO title="API documentation" description="Tailor resumes and search the Baalebos job board from your own tools." />
+      <SEO path="/developers" />
       <p className="text-xs font-black uppercase tracking-widest text-emerald-600 mb-1">Enterprise</p>
       <h1 className="text-2xl font-black text-slate-900">Baalebos API</h1>
       <p className="mt-2 text-sm text-slate-600">

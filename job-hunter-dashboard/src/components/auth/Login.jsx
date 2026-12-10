@@ -5,6 +5,7 @@ import { startSession, errorText } from '../../lib/session';
 import MfaChallenge from './MfaChallenge';
 import VerifyEmailNotice from './VerifyEmailNotice';
 import PasswordInput from './PasswordInput';
+import SEO from '../SEO';
 import AuthShell, { AsideEyebrow, ErrorNote, ExampleList, Spinner } from './AuthShell';
 import { buttonCls, fieldCls, labelCls, linkCls, quietLinkCls } from './authStyles';
 
@@ -58,6 +59,7 @@ export default function Login() {
   return (
     <AuthShell title={mfaToken ? 'Two-step verification' : 'Sign in'} aside={aside}
       intro={unverified || mfaToken ? null : 'Pick up where you left off: your resumes, matches and applications.'}>
+      <SEO path="/login" />
       {error && <ErrorNote>{error}</ErrorNote>}
       {unverified ? (
         <VerifyEmailNotice email={unverified} title="Verify your email to sign in"

@@ -12,70 +12,72 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <!-- ═══════════════════════════════════════════════════════════════════════
-         PRIMARY SEO
+         PRIMARY SEO. The build writes a copy of this file per public page with
+         that page's title and description (seo-build.js, src/seo/pages.js).
     ═══════════════════════════════════════════════════════════════════════ -->
-    <title>Baalebos Cloud — AI Resume Optimizer & Job Matching Platform</title>
-    <meta name="description" content="Baalebos Cloud uses AI to analyze your resume against any job description, score your ATS compatibility, identify missing keywords, and match you with live remote jobs globally. Free to use." />
-    <meta name="keywords" content="AI resume optimizer, ATS checker, resume analyzer, job matching AI, ATS score, resume keywords, remote jobs, tech jobs, DevOps jobs, career AI, job search tool" />
-    <meta name="author" content="Baalebos Cloud" />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://www.baalebo.xyz" />
+    <title>Baalebos — AI resume tailoring that never invents experience</title>
+    <meta name="description" content="Baalebos tailors your resume to each job using only your real experience, and shows how well you match before you apply. Free plan, no card needed." data-rh="true" />
+    <meta name="robots" content="index, follow" data-rh="true" />
+    <link rel="canonical" href="https://www.baalebo.xyz/" data-rh="true" />
 
-    <!-- ═══════════════════════════════════════════════════════════════════════
-         OPEN GRAPH — How it looks on LinkedIn, WhatsApp, Facebook
-    ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- OPEN GRAPH: how links look on LinkedIn, WhatsApp, Facebook, Slack -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://www.baalebo.xyz" />
-    <meta property="og:site_name" content="Baalebos Cloud" />
-    <meta property="og:title" content="Baalebos Cloud — AI Resume Optimizer & Job Matching" />
-    <meta property="og:description" content="Upload your resume, get an instant ATS score, see missing keywords, and get matched to live remote jobs — all powered by AI. Free to use." />
+    <meta property="og:url" content="https://www.baalebo.xyz/" data-rh="true" />
+    <meta property="og:site_name" content="Baalebos" />
+    <meta property="og:title" content="Baalebos — AI resume tailoring that never invents experience" data-rh="true" />
+    <meta property="og:description" content="Baalebos tailors your resume to each job using only your real experience, and shows how well you match before you apply. Free plan, no card needed." data-rh="true" />
     <meta property="og:image" content="https://www.baalebo.xyz/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Baalebos Cloud AI Resume Optimizer" />
+    <meta property="og:image:alt" content="Baalebos logo" />
     <meta property="og:locale" content="en_US" />
 
-    <!-- ═══════════════════════════════════════════════════════════════════════
-         TWITTER CARD — How it looks when shared on Twitter/X
-    ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- X (TWITTER) CARD -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://www.baalebo.xyz" />
-    <meta name="twitter:title" content="Baalebos Cloud — AI Resume Optimizer & Job Matching" />
-    <meta name="twitter:description" content="Upload your resume, get an instant ATS score, see missing keywords, and get matched to live remote jobs — all powered by AI. Free to use." />
+    <meta name="twitter:url" content="https://www.baalebo.xyz/" data-rh="true" />
+    <meta name="twitter:title" content="Baalebos — AI resume tailoring that never invents experience" data-rh="true" />
+    <meta name="twitter:description" content="Baalebos tailors your resume to each job using only your real experience, and shows how well you match before you apply. Free plan, no card needed." data-rh="true" />
     <meta name="twitter:image" content="https://www.baalebo.xyz/og-image.png" />
-    <meta name="twitter:image:alt" content="Baalebos Cloud AI Resume Optimizer" />
+    <meta name="twitter:image:alt" content="Baalebos logo" />
 
-    <!-- ═══════════════════════════════════════════════════════════════════════
-         STRUCTURED DATA — JSON-LD schema so Google understands the product
-    ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- STRUCTURED DATA: the site name, the company and the product with its real plans.
+         Plans and prices must match src/components/PricingPage.jsx. -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "Baalebos Cloud",
-      "url": "https://baalebo.xyz",
-      "description": "AI-powered resume optimizer and job matching platform. Analyzes resumes against job descriptions, scores ATS compatibility, identifies missing keywords, and matches candidates to live remote jobs globally.",
-      "applicationCategory": "BusinessApplication",
-      "operatingSystem": "Web",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD",
-        "description": "Free ATS analysis and job matching"
-      },
-      "featureList": [
-        "AI Resume Analysis",
-        "ATS Score Calculator",
-        "Missing Keyword Detection",
-        "AI Job Matching",
-        "Optimized Resume PDF Download",
-        "Application Tracker"
-      ],
-      "creator": {
-        "@type": "Organization",
-        "name": "Baalebos Cloud",
-        "url": "https://www.baalebo.xyz"
-      }
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://www.baalebo.xyz/#website",
+          "name": "Baalebos",
+          "url": "https://www.baalebo.xyz/",
+          "publisher": { "@id": "https://www.baalebo.xyz/#organization" }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://www.baalebo.xyz/#organization",
+          "name": "Baalebos",
+          "url": "https://www.baalebo.xyz/",
+          "logo": "https://www.baalebo.xyz/brand/icon-512.png"
+        },
+        {
+          "@type": "SoftwareApplication",
+          "name": "Baalebos",
+          "url": "https://www.baalebo.xyz/",
+          "description": "Tailors your resume to each job using only your real experience, and shows how well you match before you apply.",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web",
+          "publisher": { "@id": "https://www.baalebo.xyz/#organization" },
+          "offers": [
+            { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD",
+              "description": "3 resume scans a month, PDF and Word download, job board and application tracker" },
+            { "@type": "Offer", "name": "Pro", "price": "19", "priceCurrency": "USD",
+              "description": "Per month: unlimited resume scans, priority processing, history of your last 30 resumes" },
+            { "@type": "Offer", "name": "Enterprise", "price": "49", "priceCurrency": "USD",
+              "description": "Per month: everything in Pro, up to 10 team seats, bulk tailoring, API access and custom branding" }
+          ]
+        }
+      ]
     }
     </script>
 
@@ -87,7 +89,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600;700;800;900&family=Inter+Tight:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
     <!-- Theme color for mobile browsers -->
-    <meta name="theme-color" content="#10b981" />
+    <meta name="theme-color" content="#0b1324" />
   </head>
   <body>
     <div id="root"></div>

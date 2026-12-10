@@ -9,6 +9,7 @@ import { deviceHeaders } from '../../lib/device';
 import { errorText } from '../../lib/session';
 import VerifyEmailNotice from './VerifyEmailNotice';
 import PasswordInput from './PasswordInput';
+import SEO from '../SEO';
 import ChipInput from './ChipInput';
 import { COUNTRIES, TECH_TRACKS, cleanTrack, matchCountry } from '../../lib/signupOptions';
 import AuthShell, { AsideEyebrow, ErrorNote, Spinner } from './AuthShell';
@@ -91,6 +92,7 @@ export default function Signup() {
   return (
     <AuthShell wide title={sentTo ? 'Check your inbox' : 'Create your account'} aside={aside}
       intro={sentTo ? null : 'Free to start. Tell us what you’re looking for and we’ll tailor your resume to each job you apply to.'}>
+      <SEO path="/signup" />
       {error && <ErrorNote>{error}</ErrorNote>}
       {sentTo ? <VerifyEmailNotice email={sentTo} title="Verify your email to finish" /> : (
         <form onSubmit={handleSubmit} className="space-y-5">
