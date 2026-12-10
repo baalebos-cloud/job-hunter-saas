@@ -122,6 +122,7 @@ RATE_LIMITS = {
     "/api/v1/privacy/requests/download": (20, 3600),
     "/api/v1/governance/summary": (60, 60),
     "/api/v1/billing/webhook":   (200, 60),   # Stripe webhooks — never throttle
+    "/brand/":                   (600, 60),   # email logo: mail providers fetch it for many recipients
     "default":                   (100, 60),   # 100 requests per 60 seconds
 }
 
@@ -362,6 +363,22 @@ from backend.app.core.telemetry import init_tracing  # noqa: E402
 init_tracing(app)
 
 # Admin login is under /api/v1/auth/admin/login (already in auth router)
+
+_BRAND_DIR = os.path.join(os.path.dirname(__file__), "static", "brand")
+_BRAND_FILES = ("logo-email.png", "logo-email-reverse.png")
+
+
+@app.get("/brand/{name}", include_in_schema=False)
+async def brand_asset(name: str):
+    """The email logo, served by the API so mail providers can always fetch it
+    (the website sits behind a browser check). Only these two files; no sign-in,
+    nothing about the request is stored."""
+    from fastapi.responses import FileResponse
+    if name not in _BRAND_FILES:
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(os.path.join(_BRAND_DIR, name), media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
 
 @app.get("/")
 @app.get("/health")
