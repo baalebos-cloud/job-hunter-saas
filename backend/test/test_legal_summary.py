@@ -191,3 +191,25 @@ def test_csv_and_permissions(ctx):
     assert client.get(BASE, headers=auth(PM)).status_code == 403
     assert client.get(BASE, params={'month': 'nope'}, headers=auth(GC)).status_code == 422
     assert client.get(BASE, params={'month': '2999-01'}, headers=auth(GC)).status_code == 422
+
+
+def test_deleting_a_closed_matter_keeps_past_months_totals(ctx, monkeypatch):
+    client, db = ctx
+    seed(db)
+    before = {m: client.get(BASE, params={'month': m}, headers=auth(GC)).json()['matters'] for m in ('2026-10', '2026-11')}
+
+    def write_now(action, actor=None, details=None, trace_id=None):   # the audit writer, synchronously
+        db.add(AuditLog(ts=datetime.utcnow(), trace_id=secrets.token_hex(8), kind='event', action=action,
+                        details=details))
+        db.commit()
+    monkeypatch.setattr('backend.app.routes.legal_matters.record_event', write_now)
+    closed = db.query(LegalMatter).filter_by(kind='takedown').one()
+    r = client.delete(f'/api/v1/console/matters/{closed.id}', headers=auth(GC))
+    assert r.status_code == 200, r.text
+    assert db.query(LegalMatter).filter_by(kind='takedown').count() == 0
+    after = {m: client.get(BASE, params={'month': m}, headers=auth(GC)).json()['matters'] for m in ('2026-10', '2026-11')}
+    assert after == before
+    # The deletion record keeps action names and times only: no title, other side or notes.
+    details = db.query(AuditLog).filter_by(action='legal.matter_deleted').one().details
+    assert set(details['lifecycle']) == {'opened_at', 'kind', 'events'}
+    assert {a for a, _ in details['lifecycle']['events']} == {'opened', 'file_downloaded', 'closed'}

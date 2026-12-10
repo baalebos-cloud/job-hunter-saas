@@ -198,6 +198,20 @@ def set_hold(db: Session, user: User, matter: LegalMatter, on: bool, reason: str
     db.commit()
 
 
+LIFECYCLE = ('opened', 'closed', 'reopened', 'hold_placed', 'hold_lifted', 'file_downloaded')
+
+
+def lifecycle(db: Session, matter: LegalMatter) -> dict:
+    """What the monthly summary needs to keep counting a matter after it is deleted:
+    its type, when it was opened and when each status event happened. Action names
+    and times only: no title, other side, notes, people or file names."""
+    rows = (db.query(LegalMatterEvent.action, LegalMatterEvent.at)
+            .filter(LegalMatterEvent.matter_id == matter.id, LegalMatterEvent.action.in_(LIFECYCLE))
+            .order_by(LegalMatterEvent.at, LegalMatterEvent.id).all())
+    return {'opened_at': matter.created_at.isoformat(), 'kind': matter.kind,
+            'events': [[action, at.isoformat()] for action, at in rows]}
+
+
 def delete(db: Session, matter: LegalMatter) -> int:
     """Delete a closed matter without a hold, its history and its files. Returns the file count."""
     if matter.status != 'closed':

@@ -101,26 +101,48 @@ def _privacy(db: Session, start, end) -> dict:
     }
 
 
+def _deleted_matters(db: Session, start) -> list[dict]:
+    """Matters deleted on or after ``start``, from the lifecycle kept in their deletion
+    audit event, so months before a deletion keep the same totals."""
+    out = []
+    for (details,) in (db.query(AuditLog.details).filter(AuditLog.kind == 'event',
+                                                           AuditLog.action == 'legal.matter_deleted',
+                                                           AuditLog.ts >= start)):
+        life = (details or {}).get('lifecycle')
+        if not life:
+            continue        # deleted before lifecycles were recorded
+        try:
+            out.append({'ref': details.get('ref'), 'kind': life['kind'],
+                        'opened_at': datetime.fromisoformat(life['opened_at']),
+                        'events': [(a, datetime.fromisoformat(t)) for a, t in life['events']]})
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
 def _matters(db: Session, start, end) -> dict:
-    opened = db.query(LegalMatter).filter(_in(LegalMatter.created_at, start, end)).all()
-    events = (db.query(LegalMatterEvent.matter_id, LegalMatterEvent.action)
+    opened = [(m.kind, m.created_at) for m in db.query(LegalMatter).filter(_in(LegalMatter.created_at, start, end))]
+    events = [(f'm{matter_id}', action, at) for matter_id, action, at in
+              db.query(LegalMatterEvent.matter_id, LegalMatterEvent.action, LegalMatterEvent.at)
               .join(LegalMatter, LegalMatter.id == LegalMatterEvent.matter_id)
-              .filter(LegalMatterEvent.at < end,
-                      LegalMatterEvent.action.in_(('opened', 'closed', 'reopened', 'hold_placed', 'hold_lifted')))
-              .order_by(LegalMatterEvent.at, LegalMatterEvent.id).all())
+              .filter(LegalMatterEvent.at < end, LegalMatterEvent.action.in_(legal_matters.LIFECYCLE))]
+    for gone in _deleted_matters(db, start):
+        if start <= gone['opened_at'] < end:
+            opened.append((gone['kind'], gone['opened_at']))
+        events += [(f"d{gone['ref']}", action, at) for action, at in gone['events'] if at < end]
+    events.sort(key=lambda e: e[2])
     is_open, on_hold = {}, {}
-    for matter_id, action in events:
+    for key, action, _ in events:
         if action in ('opened', 'reopened'):
-            is_open[matter_id] = True
+            is_open[key] = True
         elif action == 'closed':
-            is_open[matter_id] = False
-        else:
-            on_hold[matter_id] = action == 'hold_placed'
-    in_month = lambda action: db.query(LegalMatterEvent).filter(  # noqa: E731
-        LegalMatterEvent.action == action, _in(LegalMatterEvent.at, start, end)).count()
+            is_open[key] = False
+        elif action in ('hold_placed', 'hold_lifted'):
+            on_hold[key] = action == 'hold_placed'
+    in_month = lambda action: sum(1 for _, a, at in events if a == action and at >= start)  # noqa: E731
     return {
         'opened': len(opened),
-        'opened_by_kind': {k: sum(1 for m in opened if m.kind == k) for k in legal_matters.KINDS},
+        'opened_by_kind': {k: sum(1 for kind, _ in opened if kind == k) for k in legal_matters.KINDS},
         'closed': in_month('closed'),
         'open_at_month_end': sum(1 for v in is_open.values() if v),
         'on_hold_at_month_end': sum(1 for v in on_hold.values() if v),

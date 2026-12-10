@@ -151,8 +151,9 @@ def legal_hold(matter_id: int, body: HoldIn, request: Request, db: Session = Dep
 def delete_matter(matter_id: int, request: Request, db: Session = Depends(get_db), user=Depends(admin)):
     matter = _matter(db, matter_id)
     matter_ref, kind = svc.ref(matter), matter.kind
+    history = svc.lifecycle(db, matter)          # keeps the monthly summary's past totals after deletion
     files = _run(lambda: svc.delete(db, matter))
-    _audit(request, user, 'deleted', matter_ref, kind, files_deleted=files)
+    _audit(request, user, 'deleted', matter_ref, kind, files_deleted=files, lifecycle=history)
     return {'deleted': matter_ref}
 
 
