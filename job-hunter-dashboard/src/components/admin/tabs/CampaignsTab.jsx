@@ -85,6 +85,7 @@ function CampaignRow({ c, data, act, open, setOpen, notify }) {
                 {c.review_note && <Banner tone="amber">Sent back: {c.review_note}</Banner>}
                 <p className="text-slate-700">{c.goal || <span className="text-slate-400">No goal written.</span>}</p>
                 <p className="text-xs text-slate-500">Owner {c.owner || '—'}{c.approved_by ? ` · approved by ${c.approved_by}` : ''}</p>
+                {c.partners?.length > 0 && <p className="text-xs text-slate-500">Joint campaign with {c.partners.join(', ')} (see Partnerships)</p>}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {data.can_manage && c.status === 'draft' && <Button size="sm" onClick={() => setEditing(true)}>Edit</Button>}
                   {data.can_approve && c.status === 'draft' && <Button size="sm" variant="primary" icon={Check} busy={busy === 'approve'}

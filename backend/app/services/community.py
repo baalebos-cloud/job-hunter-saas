@@ -338,7 +338,7 @@ def overview(db: Session, api_base: str, today: date) -> dict:
 
 
 def go_target(db: Session, code: str, today: date):
-    """What a tracked code points at: ('campaign'|'community'|'activity', item), or None."""
+    """What a tracked code points at: ('campaign'|'community'|'activity'|'partner', item), or None."""
     from backend.app.models.marketing import MarketingCampaign
     campaign = db.query(MarketingCampaign).filter(MarketingCampaign.code == code).first()
     if campaign:
@@ -349,4 +349,8 @@ def go_target(db: Session, code: str, today: date):
     activity = db.query(CommunityActivity).filter(CommunityActivity.code == code).first()
     if activity:
         return ('activity', activity) if activity.status != 'cancelled' else None
+    from backend.app.models.partner import Partner
+    partner = db.query(Partner).filter(Partner.code == code).first()
+    if partner:
+        return ('partner', partner) if partner.stage == 'active' else None
     return None

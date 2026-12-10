@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, BadgeCheck, GraduationCap, Briefcase, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, MessagesSquare, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
+import { Activity, BadgeCheck, GraduationCap, Briefcase, Handshake, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, MessagesSquare, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
 import { adminGet, adminPost, ago, message, needsMfaEnrollment } from './adminApi';
 import MfaSetup from './MfaSetup';
 import { Banner, Button, ConfirmDialog, Spinner } from './ui';
@@ -27,6 +27,7 @@ import TeamTab from './tabs/TeamTab';
 import CampaignsTab from './tabs/CampaignsTab';
 import CommunityTab from './tabs/CommunityTab';
 import AmbassadorsTab from './tabs/AmbassadorsTab';
+import PartnershipsTab from './tabs/PartnershipsTab';
 
 const GRAFANA_URL = import.meta.env.VITE_GRAFANA_URL || '';
 const TAB_ALIASES = { hr: 'employers', stats: 'overview', apps: 'jobs', automation: 'ops', ai: 'ops' };
@@ -38,6 +39,7 @@ const TABS = [
   ['campaigns', 'Campaigns', Rocket, p => has(p, 'marketing:read'), 'Marketing'],
   ['community', 'Community', MessagesSquare, p => has(p, 'community:read'), 'Marketing'],
   ['ambassadors', 'Ambassadors', GraduationCap, p => has(p, 'ambassadors:read'), 'Marketing'],
+  ['partners', 'Partnerships', Handshake, p => has(p, 'partners:read'), 'Marketing'],
   ['growth', 'Growth', TrendingUp, p => has(p, 'growth:read', 'campaigns:read'), 'Marketing'],
   ['content', 'Content', Megaphone, p => has(p, 'content:read'), 'Marketing'],
   ['security', 'Security', ShieldAlert, p => has(p, 'admin:access')],
@@ -64,7 +66,7 @@ const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', 
   marketing_manager: 'Marketing manager', community_manager: 'Community manager', ambassador_lead: 'Ambassador programme lead',
   partnerships_manager: 'Partnerships manager', growth_analyst: 'Growth analyst' };
 // One cheap call per first tab to learn whether two-step verification is still needed.
-const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', community: '/console/community', ambassadors: '/console/ambassadors', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
+const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', community: '/console/community', ambassadors: '/console/ambassadors', partners: '/console/partners', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
 
 // A small heading before the first tab of a department group (for example Marketing).
 // eslint-disable-next-line react/prop-types
@@ -227,6 +229,7 @@ export default function AdminDashboard() {
         {tab === 'campaigns' && <CampaignsTab notify={setToast} />}
         {tab === 'community' && <CommunityTab notify={setToast} />}
         {tab === 'ambassadors' && <AmbassadorsTab notify={setToast} />}
+        {tab === 'partners' && <PartnershipsTab notify={setToast} />}
         {tab === 'growth' && <GrowthTab permissions={perms} />}
         {tab === 'content' && <ContentTab />}
         {tab === 'access' && <AccessTab notify={setToast} confirm={setDialog} />}
@@ -277,6 +280,7 @@ function TeamConsole({ profile, tabs, tab, goTo, toast, setToast, staffError, di
         {tab === 'campaigns' && <CampaignsTab notify={setToast} />}
         {tab === 'community' && <CommunityTab notify={setToast} />}
         {tab === 'ambassadors' && <AmbassadorsTab notify={setToast} />}
+        {tab === 'partners' && <PartnershipsTab notify={setToast} />}
         {tab === 'growth' && <GrowthTab permissions={profile.permissions || []} onError={staffError} />}
         {tab === 'content' && <ContentTab />}
         {tab === 'support' && <SupportTab notify={setToast} />}

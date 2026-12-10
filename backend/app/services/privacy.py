@@ -83,6 +83,14 @@ def _ambassador_export(db, user) -> dict:
     }
 
 
+def _partner_contact_export(db, user) -> list:
+    """Partnerships where this person is recorded as the partner's contact (matched by email)."""
+    from backend.app.models.partner import Partner
+    rows = db.query(Partner).filter(func.lower(Partner.contact_email) == user.email.lower()).all()
+    return [{'partner': p.name, 'contact_name': p.contact_name, 'contact_email': p.contact_email,
+             'contact_phone': p.contact_phone} for p in rows]
+
+
 def export_user_data(db, user) -> dict:
     """Machine-readable copy of everything held about ``user``."""
     from backend.app.models.application import Application
@@ -127,6 +135,7 @@ def export_user_data(db, user) -> dict:
                                                                      Referral.referred_user_id == user.id))],
         'notifications': [_row(e) for e in db.query(AutomationEvent).filter(AutomationEvent.recipient_id == user.id)],
         'ambassador': _ambassador_export(db, user),
+        'partner_contact': _partner_contact_export(db, user),
         'team': _team_export(db, user),
         'slack_support_requests': _slack_export(db, user),
         'active_sessions': [{'created_at': t.created_at.isoformat(), 'expires_at': t.expires_at.isoformat()}
@@ -251,6 +260,11 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
         counts['ambassador'] = db.query(am.Ambassador).filter(am.Ambassador.user_id == user.id).delete(synchronize_session=False)
         counts['ambassador_applications'] = db.query(am.AmbassadorApplication).filter(
             func.lower(am.AmbassadorApplication.email) == user.email.lower()).delete(synchronize_session=False)
+        from backend.app.models.partner import Partner, PartnerEvent
+        # Where this person is a partner's contact, their contact details are cleared (the partner stays).
+        counts['partner_contact'] = db.query(Partner).filter(func.lower(Partner.contact_email) == user.email.lower()).update(
+            {Partner.contact_name: None, Partner.contact_email: None, Partner.contact_phone: None},
+            synchronize_session=False)
         for model, column in ((ComplianceItem, ComplianceItem.owner_id), (ComplianceItem, ComplianceItem.created_by),
                               (ComplianceChange, ComplianceChange.user_id), (FeatureSignoff, FeatureSignoff.decided_by),
                               (PrivacyRequest, PrivacyRequest.user_id), (PrivacyRequest, PrivacyRequest.owner_id),
@@ -271,7 +285,9 @@ def erase_user(db, user, requested_by: str = 'self') -> dict:
                               (am.TrainingCompletion, am.TrainingCompletion.recorded_by),
                               (am.AmbassadorTerm, am.AmbassadorTerm.created_by),
                               (am.RewardTier, am.RewardTier.created_by),
-                              (am.AmbassadorReward, am.AmbassadorReward.issued_by)):
+                              (am.AmbassadorReward, am.AmbassadorReward.issued_by),
+                              (Partner, Partner.owner_id), (Partner, Partner.created_by),
+                              (Partner, Partner.activated_by), (PartnerEvent, PartnerEvent.user_id)):
             db.query(model).filter(column == user.id).update({column: None}, synchronize_session=False)
         db.delete(user)  # profile children cascade (delete-orphan)
         tombstone = ErasureTombstone(subject_hash=subject, requested_by=requested_by, deleted_counts=counts,
