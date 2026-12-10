@@ -75,7 +75,7 @@ const FAQ = [
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#fbfaf7] text-[#0b1324]" style={{ fontFamily: 'Inter, sans-serif' }}>
-      <SEO path="/" description="Baalebos tailors your resume to every job you apply for, using only your real experience, and shows how well you match before you apply." />
+      <SEO path="/" />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#fbfaf7]/90 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-8 px-5 sm:px-8">
           <a href="/" aria-label="Baalebos home" className="shrink-0"><BrandLogo height={30} /></a>

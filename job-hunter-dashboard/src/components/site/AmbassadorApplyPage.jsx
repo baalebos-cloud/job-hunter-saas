@@ -18,8 +18,7 @@ const EMPTY = { name: '', email: '', school: '', country: '', motivation: '', pr
 function Shell({ children }) {
   return (
     <PublicPage>
-      <SEO path="/ambassadors" title="Campus ambassadors"
-        description="Apply to be a Baalebos campus ambassador and help students at your school with their job search." />
+      <SEO path="/ambassadors" />
       <div className="max-w-xl mx-auto px-5 py-14">{children}</div>
     </PublicPage>
   );

@@ -11,7 +11,7 @@ const PRINCIPLES = [
 export default function AboutPage() {
   return (
     <PublicPage>
-      <SEO path="/about" title="About" description="Why Baalebos exists and how it works." />
+      <SEO path="/about" />
       <section className="max-w-3xl mx-auto px-5 sm:px-8 py-16">
         <p className="text-sm font-bold uppercase tracking-widest text-emerald-700">About</p>
         <h1 className="mt-3 text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">Good engineers should not be filtered out by software.</h1>

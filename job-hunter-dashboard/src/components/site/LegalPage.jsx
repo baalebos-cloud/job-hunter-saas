@@ -28,7 +28,7 @@ export default function LegalPage() {
   }, [slug]);
   return (
     <PublicPage>
-      {doc && <SEO path={`/legal/${slug}`} title={doc.title} description={`${doc.title} for Baalebos.`} />}
+      {doc && <SEO path={`/legal/${slug}`} title={doc.title} description={`${doc.title} for Baalebos.`} noindex={!!doc.draft} />}
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 grid md:grid-cols-[12rem_minmax(0,1fr)] gap-10">
         <nav aria-label="Legal documents" className="md:sticky md:top-24 self-start flex md:flex-col gap-1 overflow-x-auto text-sm">
           {docs.map(([s, label]) => (

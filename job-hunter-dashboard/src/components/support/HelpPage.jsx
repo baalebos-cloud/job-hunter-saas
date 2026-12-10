@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, Clock, Inbox, Loader2, Mail, MessageSquare, Pa
 import { errorText } from '../../lib/session';
 import SupportForm from './SupportForm';
 import SlackSupport from './SlackSupport';
+import SEO from '../SEO';
 import {
   STATUS_TONE, SUPPORT_EMAIL, attachmentUrl, getTicket, listTickets, replyTicket, shortDate, signedIn, solveTicket,
 } from './supportApi';
@@ -128,6 +129,7 @@ export default function HelpPage() {
   const member = signedIn();
   return (
     <div className="space-y-6">
+      <SEO path="/help" />
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">How can we help?</h2>
         <p className="text-sm text-slate-500 mt-1">Questions, problems or ideas: real people read every request.</p>

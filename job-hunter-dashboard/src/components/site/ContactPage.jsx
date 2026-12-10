@@ -32,7 +32,7 @@ export default function ContactPage() {
 
   return (
     <PublicPage>
-      <SEO path="/contact" title="Contact" description="Contact Baalebos support." />
+      <SEO path="/contact" />
       <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 grid md:grid-cols-[1fr_1.3fr] gap-10">
         <div>
           <p className="text-sm font-bold uppercase tracking-widest text-emerald-700">Contact</p>
