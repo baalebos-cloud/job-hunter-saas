@@ -126,8 +126,11 @@ def update_partner(db: Session, user, partner: Partner, **fields) -> list[str]:
         summary = _clean(fields['summary'], 1000)
         if summary != partner.summary:
             partner.summary, changed = summary, changed + ['summary']
-    if fields.get('owner_id') and fields['owner_id'] != partner.owner_id:
-        partner.owner_id, changed = _owner(db, fields['owner_id'], partner.owner_id), changed + ['owner']
+    if 'owner_id' in fields:
+        # No owner chosen means "Me" (the person saving), as when the partner was added.
+        owner_id = _owner(db, fields['owner_id'] or user.id, partner.owner_id)
+        if owner_id != partner.owner_id:
+            partner.owner_id, changed = owner_id, changed + ['owner']
     if 'next_follow_up' in fields and fields['next_follow_up'] != partner.next_follow_up:
         partner.next_follow_up, changed = fields['next_follow_up'], changed + ['next_follow_up']
     if 'campaign_id' in fields:

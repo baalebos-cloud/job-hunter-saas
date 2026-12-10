@@ -131,6 +131,10 @@ def test_validation_owner_and_follow_ups(ctx):
     assert r.status_code == 200
     updated = next(p for p in r.json()['partners'] if p['id'] == late['id'])
     assert updated['overdue_days'] == 0 and updated['owner'] == 'Hana Head'
+    # Choosing "Me" (no owner) hands the partner back to the person saving.
+    r = client.patch(f"{BASE}/{late['id']}", json={'owner_id': None}, headers=auth(PARTNERS))
+    assert r.status_code == 200
+    assert next(p for p in r.json()['partners'] if p['id'] == late['id'])['owner'] == 'Pat Partners'
 
 
 def test_agreed_opens_a_legal_matter_and_only_legal_review_plus_head_make_it_active(ctx):
