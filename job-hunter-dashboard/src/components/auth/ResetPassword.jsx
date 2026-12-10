@@ -59,8 +59,20 @@ export default function ResetPassword() {
       await axios.post(`${API_BASE_URL}/auth/reset-password`, { token, new_password: form.password });
       setSuccess(true);
     } catch (err) {
-      setBadLink(true);
-      setError(errorText(err, 'This link has expired or was already used.'));
+      // Only the API's "invalid or expired link" answers mean the link is dead. A network
+      // blip, rate limit or server error leaves the link usable, so offer a retry instead
+      // (requesting a new link would cancel this one).
+      const status = err?.response?.status;
+      const detail = err?.response?.data?.detail;
+      const tokenRejected = status === 400
+        || (status === 422 && Array.isArray(detail) && detail.some(d => d?.loc?.includes?.('token')));
+      if (tokenRejected) {
+        setBadLink(true);
+        setError(errorText(err, 'This link has expired or was already used.'));
+      } else {
+        setBadLink(false);
+        setError("Something went wrong and your password wasn't changed. Your link still works: please try again.");
+      }
     } finally { setLoading(false); }
   };
 
