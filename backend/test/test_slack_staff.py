@@ -199,6 +199,30 @@ def test_events_must_be_signed(ctx):
     assert client.post('/api/v1/integrations/slack/events', content=raw).status_code == 401
 
 
+
+def test_rejected_events_log_the_reason_only(ctx, caplog, monkeypatch):
+    client, _, _, _ = ctx
+    url = '/api/v1/integrations/slack/events'
+    raw, good = signed({'type': 'url_verification', 'challenge': 'abc'})
+    cases = [
+        (signed({'type': 'url_verification', 'challenge': 'abc'}, secret='wrong')[1], 'signature mismatch'),
+        (signed({'type': 'url_verification', 'challenge': 'abc'}, ts=time.time() - 3600)[1], 'request too old'),
+        ({}, 'signature headers missing'),
+    ]
+    for headers, reason in cases:
+        caplog.clear()
+        with caplog.at_level('WARNING', logger='backend.app.routes.slack_staff'):
+            assert client.post(url, content=raw, headers=headers).status_code == 401
+        assert f'Slack event rejected: {reason}' in caplog.text
+    from backend.app.core.config import settings
+    secret = settings.SLACK_SIGNING_SECRET
+    monkeypatch.setattr(settings, 'SLACK_SIGNING_SECRET', '')
+    caplog.clear()
+    with caplog.at_level('WARNING', logger='backend.app.routes.slack_staff'):
+        assert client.post(url, content=raw, headers=good).status_code == 401
+    assert 'Slack event rejected: secret not set' in caplog.text
+    assert secret not in caplog.text and good['x-slack-signature'] not in caplog.text
+
 def test_department_move_private_channel_and_removal(ctx):
     client, db, fake, sent = ctx
     setup(client)

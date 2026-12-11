@@ -80,19 +80,30 @@ def call(method: str, **params) -> dict:
     return data
 
 
-def verify_signature(body: bytes, timestamp: str | None, signature: str | None, now: float | None = None) -> bool:
-    """Slack signs every event with the app's signing secret (v0 HMAC-SHA256)."""
+def signature_problem(body: bytes, timestamp: str | None, signature: str | None,
+                      now: float | None = None) -> str | None:
+    """Why a request fails Slack's v0 HMAC-SHA256 signature check, or None when it passes.
+
+    The reasons are safe to log: they never include the secret, the signature or the body.
+    """
     secret = settings.SLACK_SIGNING_SECRET
-    if not (secret and timestamp and signature):
-        return False
+    if not secret:
+        return 'secret not set'
+    if not (timestamp and signature):
+        return 'signature headers missing'
     try:
         if abs((now or time.time()) - int(timestamp)) > SIGNATURE_WINDOW:
-            return False
+            return 'request too old'
     except ValueError:
-        return False
+        return 'bad timestamp'
     base = b'v0:' + timestamp.encode() + b':' + body
     expected = 'v0=' + hmac.new(secret.encode(), base, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    return None if hmac.compare_digest(expected, signature) else 'signature mismatch'
+
+
+def verify_signature(body: bytes, timestamp: str | None, signature: str | None, now: float | None = None) -> bool:
+    """Slack signs every event with the app's signing secret (v0 HMAC-SHA256)."""
+    return signature_problem(body, timestamp, signature, now) is None
 
 
 # ── Settings ────────────────────────────────────────────────────────────────
