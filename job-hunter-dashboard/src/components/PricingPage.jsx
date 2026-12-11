@@ -175,7 +175,10 @@ export default function PricingPage() {
               ? <span className="text-slate-500">{billing.scans_this_month}/{billing.scans_limit} scans used this month</span>
               : <span className="text-emerald-700 font-medium">Unlimited scans</span>}
             {lifetime && <span className="text-slate-500">Lifetime, never billed</span>}
-            {billing.is_pro && !lifetime && (
+            {billing.complimentary && (
+              <span className="text-slate-500">Complimentary until {new Date(billing.complimentary.expires_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            )}
+            {billing.is_pro && !lifetime && (billing.paid_plan || billing.plan) !== 'free' && !billing.via_team && (
               <button onClick={handlePortal} className="font-semibold text-emerald-700 hover:underline">Manage billing</button>
             )}
           </div>

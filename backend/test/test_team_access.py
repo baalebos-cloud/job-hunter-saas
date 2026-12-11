@@ -88,7 +88,7 @@ def test_invite_accept_and_members_get_enterprise(db, sent):
 
     status = plan(client, ADA)
     assert status['plan'] == 'enterprise' and status['scans_limit'] == -1
-    assert status['via_team'] == {'owner_name': 'Olu Owner', 'owner_email': 'owner@contoso.com'}
+    assert status['via_team'] == {'owner_name': 'Olu Owner'}          # never the owner's email
     assert client.get('/api/v1/team', headers=ADA).json()['role'] == 'member'
     team = client.get('/api/v1/team', headers=OWNER).json()
     assert team['seats_used'] == 2 and team['members'][0]['status'] == 'active'
@@ -206,6 +206,6 @@ def test_invite_email_has_a_working_link(db, monkeypatch):
                                                                                    reply_to=reply_to))
     row = TeamMember(owner_id=1, email='ada@contoso.com', email_canonical='ada@contoso.com')
     team_routes._send_invite(db.get(User, 1), row, 'RAWTOKEN123')
-    assert captured['to'] == 'ada@contoso.com' and captured['reply_to'] == 'owner@contoso.com'
+    assert captured['to'] == 'ada@contoso.com' and captured['reply_to'] is None   # owner's email stays private
     assert 'Olu Owner invited you' in captured['subject']
     assert '/team/join?token=RAWTOKEN123' in captured['html'] and 'expires in 7 days' in captured['html']

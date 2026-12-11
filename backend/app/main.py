@@ -39,6 +39,7 @@ from backend.app.routes import marketing as marketing_router
 from backend.app.routes import community as community_router
 from backend.app.routes import ambassadors as ambassadors_router
 from backend.app.routes import partnerships as partnerships_router
+from backend.app.routes import qa as qa_router
 from backend.app.routes import performance as performance_router
 from backend.app.routes import contract_hub as contract_hub_router
 from backend.app.routes import legal_summary as legal_summary_router
@@ -344,6 +345,7 @@ app.include_router(community_router.router, prefix="/api/v1/console/community", 
 app.include_router(ambassadors_router.router, prefix="/api/v1/console/ambassadors", tags=["Ambassadors"])
 app.include_router(ambassadors_router.public_router, prefix="/api/v1/ambassadors", tags=["Ambassadors"])
 app.include_router(partnerships_router.router, prefix="/api/v1/console/partners", tags=["Partnerships"])
+app.include_router(qa_router.router, prefix="/api/v1/console/qa", tags=["QA"])
 app.include_router(performance_router.router, prefix="/api/v1/console/performance", tags=["Performance"])
 app.include_router(performance_router.feedback_router, prefix="/api/v1/feedback", tags=["Feedback"])
 app.include_router(contract_hub_router.router, prefix="/api/v1/console/contract-hub", tags=["Contract hub"])

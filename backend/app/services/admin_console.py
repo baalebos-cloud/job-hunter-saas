@@ -223,11 +223,17 @@ def list_users(db, *, q=None, role=None, status=None, page: int = 1, page_size: 
     apps = dict(db.query(Application.user_id, func.count(Application.id)).filter(Application.user_id.in_(ids))
                 .group_by(Application.user_id).all()) if ids else {}
     plans = dict(db.query(Subscription.user_id, Subscription.plan).filter(Subscription.user_id.in_(ids)).all()) if ids else {}
+    from backend.app.services.complimentary import active_grants, better, view as grant_view
+    grants = active_grants(db, ids)
     return {'total': total, 'page': page, 'page_size': page_size, 'items': [{
         'id': u.id, 'email': u.email, 'full_name': u.full_name, 'company_name': u.company_name,
         'role': user_role(u), 'status': user_status(u),
-        'plan': 'enterprise' if is_plan_exempt(u) else (plans.get(u.id) or ('free' if not u.is_hr else None)),
+        'plan': 'enterprise' if is_plan_exempt(u) else (better(plans.get(u.id) or 'free', grants.get(u.id))
+                                                        if grants.get(u.id) else
+                                                        (plans.get(u.id) or ('free' if not u.is_hr else None))),
         'plan_lifetime': is_plan_exempt(u),
+        'paid_plan': plans.get(u.id) or 'free',
+        'complimentary': None if is_plan_exempt(u) else grant_view(grants.get(u.id)),
         'mfa_enabled': bool(u.totp_enabled_at), 'force_password_reset': bool(u.force_password_reset),
         'suspended_reason': u.suspended_reason, 'last_login_at': _iso(u.last_login_at),
         'last_login_location': u.last_login_location, 'last_login_ip': u.last_login_ip,

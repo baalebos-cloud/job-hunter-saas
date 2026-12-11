@@ -256,6 +256,45 @@ def sign_out_user(user_id: int, request: Request, db: Session = Depends(get_db),
     return {'message': f'{user.email} signed out of every device'}
 
 
+class ComplimentaryPlanRequest(BaseModel):
+    plan: Literal['pro', 'enterprise']
+    days: int
+    reason: str
+
+
+@router.post("/users/{user_id}/complimentary-plan")
+def grant_complimentary_plan(user_id: int, payload: ComplimentaryPlanRequest, request: Request,
+                             db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Give an account Pro or Enterprise for a set number of days, without payment.
+    The account's subscription is not touched, so anything it pays for continues."""
+    from backend.app.services import complimentary
+    user = _target(db, user_id, admin)
+    try:
+        row = complimentary.grant(db, admin, user, payload.plan, payload.days, payload.reason)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    security_events.record('admin.complimentary_plan_granted', request, user=admin,
+                           details={'target_user_id': user.id, 'plan': row.plan, 'days': payload.days,
+                                    'expires_at': row.expires_at.isoformat(), 'reason': row.reason})
+    return {'message': f'{user.email} has complimentary {row.plan.title()} until {row.expires_at:%d %b %Y}',
+            'complimentary': complimentary.view(row)}
+
+
+@router.delete("/users/{user_id}/complimentary-plan")
+def revoke_complimentary_plan(user_id: int, request: Request, db: Session = Depends(get_db),
+                              admin: User = Depends(require_admin)):
+    from backend.app.services import complimentary
+    user = _target(db, user_id, admin)
+    try:
+        row = complimentary.revoke(db, admin, user)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    security_events.record('admin.complimentary_plan_revoked', request, user=admin,
+                           details={'target_user_id': user.id, 'plan': row.plan})
+    return {'message': f'Complimentary {row.plan.title()} ended for {user.email}', 'complimentary': None}
+
+
 @router.post("/users/{user_id}/force-password-reset")
 def force_password_reset(user_id: int, request: Request, background_tasks: BackgroundTasks,
                          db: Session = Depends(get_db), admin: User = Depends(require_admin)):

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.config import settings
 from backend.app.database import get_db
 from backend.app.dependencies.auth import get_current_user
-from backend.app.dependencies.plan_guard import own_plan, team_owner
+from backend.app.dependencies.plan_guard import paid_plan, team_owner
 from backend.app.models.team import INVITE_DAYS, TEAM_SEATS, TeamMember
 from backend.app.models.user import User
 from backend.app.services.account_integrity import canonical_email
@@ -38,7 +38,8 @@ class TokenBody(BaseModel):
 
 
 def _name(user: User) -> str:
-    return user.full_name or user.email.split('@')[0]
+    # Shown to members and invitees: the owner's name only, never their email address.
+    return (user.full_name or '').strip() or 'The team owner'
 
 
 def _limit(key: str, limit: int, window: int):
@@ -59,7 +60,7 @@ def _serialize(row: TeamMember, db: Session) -> dict:
 
 
 def _require_owner(db: Session, user: User):
-    if own_plan(db, user) != 'enterprise':
+    if paid_plan(db, user) != 'enterprise':
         raise HTTPException(403, {'error': 'enterprise_required',
                                   'message': 'Team access is part of the Enterprise plan.', 'upgrade_url': '/pricing'})
 
@@ -89,8 +90,7 @@ padding:12px 20px;border-radius:10px;display:inline-block">Accept the invite</a>
 If you were not expecting this, you can ignore this email.</p>
 </div><p style="text-align:center;font-size:11px;color:#94a3b8">Baalebos · {escape(settings.SUPPORT_EMAIL)}</p>
 </body></html>"""
-    email.send_account_message(row.email, f'{_name(owner)} invited you to their Baalebos Enterprise team', html,
-                               reply_to=owner.email)
+    email.send_account_message(row.email, f'{_name(owner)} invited you to their Baalebos Enterprise team', html)
 
 
 def _issue(row: TeamMember) -> str:
@@ -109,11 +109,11 @@ def my_team(db: Session = Depends(get_db), current_user: User = Depends(get_curr
     if membership:
         owner = db.get(User, membership.owner_id)
         return {'role': 'member', 'seats_total': TEAM_SEATS, 'active': team_owner(db, current_user) is not None,
-                'owner': {'name': _name(owner), 'email': owner.email} if owner else None,
+                'owner': {'name': _name(owner)} if owner else None,      # never the owner's email
                 'joined_at': membership.accepted_at.isoformat() if membership.accepted_at else None}
     rows = (db.query(TeamMember).filter(TeamMember.owner_id == current_user.id)
             .order_by(TeamMember.status, TeamMember.invited_at).all())
-    can_manage = own_plan(db, current_user) == 'enterprise'
+    can_manage = paid_plan(db, current_user) == 'enterprise'
     return {'role': 'owner' if (rows or can_manage) else 'none', 'can_manage': can_manage,
             'seats_total': TEAM_SEATS, 'seats_used': _seats_taken(db, current_user.id),
             'members': [_serialize(r, db) for r in rows]}

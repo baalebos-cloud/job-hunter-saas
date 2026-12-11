@@ -2,7 +2,7 @@
 
 
 def import_all_models():
-    from backend.app.models import (ai_interview, api_key, application, automation, branding, company, compliance, privacy_request, legal_matter, marketing, community, ambassador, partner, feedback, growth, contract_hub, interview, job, legal, offer, referral, resume,  # noqa: F401
+    from backend.app.models import (ai_interview, api_key, application, automation, branding, company, complimentary, compliance, qa, privacy_request, legal_matter, marketing, community, ambassador, partner, feedback, growth, contract_hub, interview, job, legal, offer, referral, resume,  # noqa: F401
                                     security, security_event, studio, subscription, support, team, user)
     try:
         from backend.app.models import audit  # noqa: F401

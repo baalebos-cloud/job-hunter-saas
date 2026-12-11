@@ -60,7 +60,7 @@ export default function TeamSettings() {
   if (team.role === 'member') {
     return shell(<>
       <p className="text-sm text-slate-600 mt-2">
-        You are on <strong>{team.owner?.name}</strong>&apos;s Enterprise team ({team.owner?.email}){team.joined_at ? ` since ${day(team.joined_at)}` : ''}.
+        You are on <strong>{team.owner?.name}</strong>&apos;s Enterprise team{team.joined_at ? ` since ${day(team.joined_at)}` : ''}.
         {team.active ? ' You have Enterprise features while their plan is active.' : ' Their Enterprise plan is not active right now, so you are on your own plan until it is renewed.'}
       </p>
       <p className="text-xs text-slate-500 mt-2">Your resumes, applications and profile are private to you. The team owner cannot see them.</p>

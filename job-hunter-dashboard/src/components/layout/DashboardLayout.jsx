@@ -6,6 +6,7 @@ import LegalNoticeBanner from '../legal/LegalNoticeBanner';
 import axios from 'axios';
 import { assetUrl, signOut } from '../../lib/session';
 import BrandLogo from '../brand/BrandLogo';
+import { hasConsoleAccess } from '../../lib/consoleAccess';
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const links = [['Dashboard','/',LayoutDashboard],['Resume workspace','/optimizer',FileText],['My resumes','/resumes',Files],['Resume Studio','/studio',PenLine],['Jobs','/jobs',Briefcase],['Applications','/applications',ListChecks],['Referrals','/referral',Gift],['My profile','/profile',UserRound],['Plans','/pricing',CreditCard],['Settings','/settings',Settings],['Help & support','/help',LifeBuoy]];
 // `full`: the page draws its own header and spacing edge to edge (Resume Studio); the app
@@ -17,7 +18,7 @@ export default function DashboardLayout({children, full=false}) {
   useEffect(()=>{if(!open)return; const close=e=>{if(e.key==='Escape')setOpen(false)}; window.addEventListener('keydown',close);
     const prev=document.body.style.overflow; document.body.style.overflow='hidden';   // the page must not scroll behind the open menu
     return()=>{window.removeEventListener('keydown',close); document.body.style.overflow=prev}},[open]);
-  const nav=[...links,...(profile?.is_admin?[['Owner console','/admin',ShieldCheck]]:(profile?.permissions||[]).some(p=>['analytics:read','growth:read','campaigns:read','content:read','support:manage','legal:read','legal:manage','compliance:read','privacy:manage','matters:read','finance:read'].includes(p))?[['Team console','/admin',ShieldCheck]]:[]),...((profile?.permissions||[]).some(p=>['metrics:read','audit:read','users:read','reports:read'].includes(p))?[['Security & governance','/governance',Activity]]:[]),...(profile?.is_hr||profile?.is_admin?[['Employer portal','/hr',Building2]]:[])];
+  const nav=[...links,...(profile?.is_admin?[['Owner console','/admin',ShieldCheck]]:hasConsoleAccess(profile)?[['Team console','/admin',ShieldCheck]]:[]),...((profile?.permissions||[]).some(p=>['metrics:read','audit:read','users:read','reports:read'].includes(p))?[['Security & governance','/governance',Activity]]:[]),...(profile?.is_hr||profile?.is_admin?[['Employer portal','/hr',Building2]]:[])];
   return <div className="talent-shell min-h-screen min-h-[100dvh] flex bg-slate-50 text-slate-900">
     {open&&<button aria-label="Close navigation" className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={()=>setOpen(false)}/>}
     <aside className={`fixed lg:sticky top-0 h-screen h-[100dvh] w-64 bg-white border-r border-slate-200 flex flex-col z-50 shrink-0 transition-transform ${open?'translate-x-0':'-translate-x-full lg:translate-x-0'}`}>

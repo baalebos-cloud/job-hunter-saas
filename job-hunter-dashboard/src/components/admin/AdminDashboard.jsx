@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, BadgeCheck, BarChart3, GraduationCap, Briefcase, Handshake, ClipboardCheck, Building2, CalendarRange, Contact, FolderLock, Globe2, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, MessagesSquare, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
+import { Activity, BadgeCheck, BarChart3, GraduationCap, Briefcase, Handshake, ClipboardCheck, Building2, FlaskConical, CalendarRange, Contact, FolderLock, Globe2, Cpu, Crown, Database, Hash, LayoutDashboard, LifeBuoy, LockKeyhole, Megaphone, MessagesSquare, Play, RefreshCw, Rocket, Scale, ScrollText, ShieldAlert, TrendingUp, UserCog, Users, Wallet } from 'lucide-react';
 import { adminGet, adminPost, ago, message, needsMfaEnrollment } from './adminApi';
 import MfaSetup from './MfaSetup';
 import { Banner, Button, ConfirmDialog, Spinner } from './ui';
@@ -30,6 +30,7 @@ import AmbassadorsTab from './tabs/AmbassadorsTab';
 import PartnershipsTab from './tabs/PartnershipsTab';
 import PerformanceTab from './tabs/PerformanceTab';
 import ContractHubTab from './tabs/ContractHubTab';
+import QaTab from './tabs/QaTab';
 
 const GRAFANA_URL = import.meta.env.VITE_GRAFANA_URL || '';
 const TAB_ALIASES = { hr: 'employers', stats: 'overview', apps: 'jobs', automation: 'ops', ai: 'ops' };
@@ -62,15 +63,16 @@ const TABS = [
   ['matters', 'Legal matters', FolderLock, p => has(p, 'matters:read')],
   ['legalsummary', 'Monthly summary', CalendarRange, p => has(p, 'legal:read', 'compliance:read')],
   ['finance', 'Finance', Wallet, p => has(p, 'finance:read')],
+  ['qa', 'AI Evaluation & QA', FlaskConical, p => has(p, 'qa:read')],
   ['team', 'My team', Contact, p => p.length > 0],
 ];
 const ROLE_LABELS = { super_admin: 'Admin', product_manager: 'Product manager', social_media_manager: 'Social media manager', legal_counsel: 'Legal counsel',
   general_counsel: 'General Counsel', privacy_officer: 'Privacy & Data Protection Officer', legal_viewer: 'Legal viewer', compliance_officer: 'Compliance officer',
   finance_manager: 'Finance manager', finance_analyst: 'Finance analyst', head_of_marketing: 'Head of Marketing',
   marketing_manager: 'Marketing manager', community_manager: 'Community manager', ambassador_lead: 'Ambassador programme lead',
-  partnerships_manager: 'Partnerships manager', growth_analyst: 'Growth analyst' };
+  partnerships_manager: 'Partnerships manager', growth_analyst: 'Growth analyst', qa_analyst: 'AI evaluation & QA analyst' };
 // One cheap call per first tab to learn whether two-step verification is still needed.
-const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', community: '/console/community', ambassadors: '/console/ambassadors', partners: '/console/partners', performance: '/console/performance', contracthub: '/console/contract-hub', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', team: '/console/team' };
+const PROBE = { overview: '/console/analytics', campaigns: '/console/marketing', community: '/console/community', ambassadors: '/console/ambassadors', partners: '/console/partners', performance: '/console/performance', contracthub: '/console/contract-hub', growth: '/console/campaigns', content: '/console/content', support: '/support/admin/slack', slack: '/support/admin/slack', legal: '/console/legal', compliance: '/console/compliance/register', signoffs: '/console/compliance/signoffs', privacy: '/console/privacy/requests', matters: '/console/matters', legalsummary: '/console/legal-summary', finance: '/console/finance', qa: '/console/qa', team: '/console/team' };
 
 // A small heading before the first tab of a department group (for example Marketing).
 // eslint-disable-next-line react/prop-types
@@ -235,6 +237,7 @@ export default function AdminDashboard() {
         {tab === 'community' && <CommunityTab notify={setToast} />}
         {tab === 'ambassadors' && <AmbassadorsTab notify={setToast} />}
         {tab === 'partners' && <PartnershipsTab notify={setToast} />}
+        {tab === 'qa' && <QaTab notify={setToast} />}
         {tab === 'performance' && <PerformanceTab />}
         {tab === 'growth' && <GrowthTab permissions={perms} />}
         {tab === 'content' && <ContentTab />}
@@ -287,6 +290,7 @@ function TeamConsole({ profile, tabs, tab, goTo, toast, setToast, staffError, di
         {tab === 'community' && <CommunityTab notify={setToast} />}
         {tab === 'ambassadors' && <AmbassadorsTab notify={setToast} />}
         {tab === 'partners' && <PartnershipsTab notify={setToast} />}
+        {tab === 'qa' && <QaTab notify={setToast} />}
         {tab === 'performance' && <PerformanceTab onError={staffError} />}
         {tab === 'growth' && <GrowthTab permissions={profile.permissions || []} onError={staffError} />}
         {tab === 'content' && <ContentTab />}

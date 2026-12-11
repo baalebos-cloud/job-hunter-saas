@@ -26,6 +26,7 @@ DEPARTMENTS = {
     'legal': ('Legal & Compliance', 'Policies, contracts and data protection'),
     'operations': ('Operations', 'Day-to-day running of the business'),
     'security': ('Security', 'Security review and the audit trail'),
+    'quality': ('AI Evaluation & QA', 'Tests the product and checks the quality of AI output'),
 }
 
 # The department a role usually sits in, used when none was chosen.
@@ -49,6 +50,7 @@ ROLE_DEPARTMENT = {
     'finance_manager': 'finance',
     'finance_analyst': 'finance',
     'viewer': 'operations',
+    'qa_analyst': 'quality',
 }
 
 ROLE_LABELS = {
@@ -60,6 +62,7 @@ ROLE_LABELS = {
     'viewer': 'Viewer', 'head_of_marketing': 'Head of Marketing', 'marketing_manager': 'Marketing manager',
     'community_manager': 'Community manager', 'ambassador_lead': 'Ambassador programme lead',
     'partnerships_manager': 'Partnerships manager', 'growth_analyst': 'Growth analyst',
+    'qa_analyst': 'AI evaluation & QA analyst',
 }
 
 
