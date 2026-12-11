@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 API = 'https://slack.com/api/'
 INVITE_PREFIX = 'https://join.slack.com/'
 SIGNATURE_WINDOW = 300          # seconds: Slack's guidance against replayed requests
-STATUS_LABELS = {'waiting': 'Waiting to join Slack', 'added': 'In channel', 'removed': 'Removed from channel',
+STATUS_LABELS = {'unchecked': 'Not checked yet', 'waiting': 'Waiting to join Slack', 'added': 'In channel', 'removed': 'Removed from channel',
                  'no_channel': 'No channel set for the department', 'error': 'Needs attention'}
 # Slack error codes the owner can act on, in plain words.
 ERRORS = {
@@ -283,6 +283,19 @@ def remove(db, user: User) -> None:
     db.commit()
 
 
+def sync_staff(db, department: str | None = None) -> int:
+    """Check every staff member (or one department's) in Slack now. Returns how many were checked.
+
+    Each person's outcome is recorded on their own row by sync(), so one failure doesn't stop the rest.
+    """
+    people = db.query(User).filter(User.role.isnot(None)).order_by(User.id).all()
+    if department:
+        people = [u for u in people if department_of(u) == department]
+    for user in people:
+        sync(db, user)
+    return len(people)
+
+
 def run_sync(user_id: int) -> None:
     """Background task with its own session. Never raises."""
     from backend.app import database
@@ -352,7 +365,7 @@ def overview(db, with_channels: bool = True) -> dict:
     for user in staff:
         m = rows.get(user.id)
         dept = department_of(user)
-        status = m.status if m else ('waiting' if configured() else None)
+        status = m.status if m else ('unchecked' if configured() else None)   # never looked up in Slack yet
         members.append({'user_id': user.id, 'name': user.full_name or 'Team member', 'role': user.role,
                         'department': dept, 'channel': mapped[dept].channel_name if dept in mapped else None,
                         'status': status, 'status_label': STATUS_LABELS.get(status),

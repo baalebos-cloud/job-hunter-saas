@@ -223,6 +223,28 @@ def test_rejected_events_log_the_reason_only(ctx, caplog, monkeypatch):
     assert 'Slack event rejected: secret not set' in caplog.text
     assert secret not in caplog.text and good['x-slack-signature'] not in caplog.text
 
+
+def test_existing_staff_are_checked_on_channel_pick_and_check_all(ctx):
+    """Staff who joined before Slack was connected: shown as not checked (not 'waiting'),
+    added as soon as their department gets a channel, and 'Check everyone now' covers the rest."""
+    client, db, fake, _ = ctx
+    fake.people[QA] = 'U_QA'
+    fake.people[OWNER] = 'U_OWNER'
+    rows = {m['name']: m for m in client.get('/api/v1/rbac/slack', headers=auth(OWNER)).json()['members']}
+    assert rows['Quinn Analyst']['status'] == 'unchecked' and rows['Quinn Analyst']['status_label'] == 'Not checked yet'
+    r = client.put('/api/v1/rbac/slack/channels/quality', json={'channel_id': 'C_QA'}, headers=auth(OWNER))
+    assert r.status_code == 200, r.text
+    assert 'U_QA' in fake.members['C_QA'] and membership(db, QA).status == 'added'
+    assert membership(db, OWNER) is None or membership(db, OWNER).status != 'added'   # other departments untouched
+    r = client.post('/api/v1/rbac/slack/check-all', headers=auth(QA))
+    assert r.status_code == 403                                   # owner-level permission only
+    r = client.post('/api/v1/rbac/slack/check-all', headers=auth(OWNER))
+    assert r.status_code == 200, r.text
+    rows = {m['name']: m for m in r.json()['members']}
+    assert rows['Olu Owner']['status'] == 'no_channel'            # checked; leadership has no channel yet
+    assert rows['Quinn Analyst']['status'] == 'added'
+    assert not any(m['status'] == 'unchecked' for m in rows.values())
+
 def test_department_move_private_channel_and_removal(ctx):
     client, db, fake, sent = ctx
     setup(client)
