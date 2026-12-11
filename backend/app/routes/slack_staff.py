@@ -6,6 +6,7 @@
   link, the channel for each department and where each staff member stands.
 """
 import json
+import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -19,13 +20,18 @@ from backend.app.services.audit import record_event
 
 events = APIRouter(tags=['Slack'])
 console = APIRouter(tags=['Slack'])
+logger = logging.getLogger(__name__)
 
 
 @events.post('/events')
 async def slack_events(request: Request, background: BackgroundTasks):
     body = await request.body()
-    if not svc.verify_signature(body, request.headers.get('x-slack-request-timestamp'),
-                                request.headers.get('x-slack-signature')):
+    problem = svc.signature_problem(body, request.headers.get('x-slack-request-timestamp'),
+                                    request.headers.get('x-slack-signature'))
+    if problem:
+        # The reason only (never the secret, signature or body), so the owner can see why Slack's
+        # Request URL check failed in the API logs.
+        logger.warning('Slack event rejected: %s', problem)
         raise HTTPException(401, 'Invalid signature.')
     try:
         payload = json.loads(body or b'{}')
