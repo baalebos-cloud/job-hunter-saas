@@ -101,8 +101,16 @@ ROLE_GUIDE = {
 }
 
 
+def _fallback_label(role: str | None) -> str:
+    """Readable name for roles that have no detailed guide yet, never the raw key."""
+    from backend.app.services.departments import ROLE_LABELS
+    return ROLE_LABELS.get(role or '', (role or '').replace('_', ' ').capitalize())
+
+
 def role_label(role: str | None) -> str:
-    return ROLE_GUIDE.get(role or '', {}).get('label') or (role or 'no staff role')
+    if not role:
+        return 'no staff role'
+    return ROLE_GUIDE.get(role, {}).get('label') or _fallback_label(role)
 
 
 def _steps(guide: dict, two_step_on: bool) -> list[str]:
@@ -117,7 +125,7 @@ def _steps(guide: dict, two_step_on: bool) -> list[str]:
 
 
 def role_assigned_message(user, role: str, assigned_by: str | None) -> tuple[str, str]:
-    guide = ROLE_GUIDE.get(role) or {'label': role, 'where': '/admin', 'place': 'the console',
+    guide = ROLE_GUIDE.get(role) or {'label': _fallback_label(role), 'where': '/admin', 'place': 'the console',
                                      'summary': 'A staff role on Baalebos.', 'can': []}
     first = html.escape((user.full_name or '').split()[0]) if user.full_name else 'there'
     by = f' by {html.escape(assigned_by)}' if assigned_by else ''

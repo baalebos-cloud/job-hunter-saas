@@ -286,7 +286,7 @@ def test_assigning_a_role_sends_an_invitation_and_accepting_sends_the_overview(c
 
 def invite(client, db, monkeypatch, role='legal_counsel', email=NOBODY):
     links = []
-    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a: links.append(a[-1]) or True)
+    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a, **k: links.append(a[-1]) or True)
     person = db.query(User).filter_by(email=email).one()
     res = client.put(f'/api/v1/rbac/users/{person.id}/role', json={'role': role}, headers=auth(OWNER)).json()
     return person, res, links
@@ -375,7 +375,7 @@ def test_my_team_shows_only_my_department_without_contact_details(ctx):
 def test_department_is_chosen_on_invitation_and_can_be_moved_without_changing_access(ctx, monkeypatch):
     client, db = ctx
     links = []
-    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a: links.append(a[-1]) or True)
+    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a, **k: links.append(a[-1]) or True)
     person = db.query(User).filter_by(email=NOBODY).one()
     assert client.put(f'/api/v1/rbac/users/{person.id}/role', json={'role': 'finance_analyst', 'department': 'nowhere'},
                       headers=auth(OWNER)).status_code == 422

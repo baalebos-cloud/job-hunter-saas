@@ -247,7 +247,7 @@ def test_rbac_permission_boundaries(client, db):
 
 def test_role_assignment_takes_effect_on_acceptance_and_revokes_tokens(client, db, monkeypatch):
     links = []
-    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a: links.append(a[-1]) or True)
+    monkeypatch.setattr('backend.app.services.staff_invitations.send', lambda *a, **k: links.append(a[-1]) or True)
     target = user_id(db, 'user@example.com')
     old = bearer('user@example.com')
     res = client.put(f'/api/v1/rbac/users/{target}/role', json={'role': 'compliance_officer'}, headers=bearer('admin@example.com'))

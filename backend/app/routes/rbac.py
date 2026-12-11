@@ -66,7 +66,7 @@ def list_departments(_=Depends(require_permission('users:read'))):
 
 
 @router.put("/users/{user_id}/department")
-def set_department(user_id: int, body: DepartmentChange, db: Session = Depends(get_db),
+def set_department(user_id: int, body: DepartmentChange, background: BackgroundTasks, db: Session = Depends(get_db),
                    actor=Depends(require_permission('users:manage_roles'))):
     """Move a staff member to another department. Access does not change: it comes from the role."""
     from backend.app.services.departments import department_of, valid
@@ -80,6 +80,8 @@ def set_department(user_id: int, body: DepartmentChange, db: Session = Depends(g
     db.commit()
     _audit(None, 'rbac.department_changed', target_user_id=user.id, previous=previous,
            department=department_of(user), actor_id=actor.id)
+    from backend.app.services.slack_staff import run_sync
+    background.add_task(run_sync, user.id)              # move them to the new department's Slack channel
     return {"id": user.id, "department": department_of(user), "department_chosen": user.staff_department}
 
 
@@ -111,7 +113,9 @@ def assign_role(user_id: int, body: RoleAssignment, request: Request, background
         _audit(None, 'rbac.role_invited', target_user_id=user.id, role=body.role, actor_id=actor.id)
         security_events.record('admin.role_invited', request, user=actor,
                                details={'target_user_id': user.id, 'target_email': user.email, 'role': body.role})
-        background.add_task(staff_invitations.send, user.email, user.full_name, body.role, actor.full_name or None, raw)
+        from backend.app.services.slack_staff import invite_hint
+        background.add_task(staff_invitations.send, user.email, user.full_name, body.role, actor.full_name or None, raw,
+                            slack=invite_hint(db, body.role, body.department))
         return {"id": user.id, "email": user.email, "role": previous, "status": "invited", "invited_role": body.role,
                 "invitation_id": invite.id, "expires_at": invite.expires_at.isoformat() + 'Z', "notified": True}
     cancelled = staff_invitations.cancel_pending(db, user.id)
@@ -128,7 +132,9 @@ def assign_role(user_id: int, body: RoleAssignment, request: Request, background
     security_events.record('admin.role_changed', request, user=actor,
                            details={'target_user_id': user.id, 'target_email': user.email, 'previous': previous, 'role': None})
     from backend.app.services.role_emails import send_role_change
+    from backend.app.services.slack_staff import run_remove
     background.add_task(send_role_change, user, previous, None, actor.full_name or None)
+    background.add_task(run_remove, user.id)
     return {"id": user.id, "email": user.email, "role": None, "status": "removed", "notified": True}
 
 
@@ -170,7 +176,9 @@ def resend_invitation(invitation_id: int, request: Request, background: Backgrou
     db.commit()
     security_events.record('admin.role_invited', request, user=actor,
                            details={'target_user_id': person.id, 'target_email': person.email, 'role': invite.role, 'resent': True})
-    background.add_task(staff_invitations.send, person.email, person.full_name, invite.role, actor.full_name or None, raw)
+    from backend.app.services.slack_staff import invite_hint
+    background.add_task(staff_invitations.send, person.email, person.full_name, invite.role, actor.full_name or None, raw,
+                        slack=invite_hint(db, invite.role, invite.department))
     return _invitation_row(db, invite)
 
 
