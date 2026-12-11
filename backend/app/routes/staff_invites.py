@@ -35,12 +35,12 @@ def _open(db, token: str):
 @router.get("/{token}")
 def invitation_details(token: str, db: Session = Depends(get_db)):
     """What the link offers. The token is the secret; the invited address is shown masked."""
-    from backend.app.services.role_emails import ROLE_GUIDE
+    from backend.app.services.role_emails import ROLE_GUIDE, _fallback_label
     from backend.app.services.staff_invitations import mask_email
     invite = _open(db, token)
     person = db.get(User, invite.user_id)
     inviter = db.get(User, invite.invited_by) if invite.invited_by else None
-    guide = ROLE_GUIDE.get(invite.role, {'label': invite.role, 'summary': '', 'can': [], 'place': 'the console', 'where': '/admin'})
+    guide = ROLE_GUIDE.get(invite.role, {'label': _fallback_label(invite.role), 'summary': '', 'can': [], 'place': 'the console', 'where': '/admin'})
     return {"role": invite.role, "label": guide['label'], "summary": guide['summary'], "can": guide['can'],
             "place": guide.get('place'), "where": guide.get('where'),
             "invited_email": mask_email(person.email if person else ''),
@@ -78,6 +78,8 @@ def accept(body: InviteToken, request: Request, background: BackgroundTasks, db:
     inviter = db.get(User, invite.invited_by) if invite.invited_by else None
     from backend.app.services.role_emails import send_role_change
     background.add_task(send_role_change, user, previous, invite.role, (inviter.full_name if inviter else None))
+    from backend.app.services.slack_staff import run_sync
+    background.add_task(run_sync, user.id)              # into their department's Slack channel
     return {"role": invite.role, "status": "accepted", "sign_in_again": True,
             "two_step_required": not bool(user.totp_enabled_at)}
 

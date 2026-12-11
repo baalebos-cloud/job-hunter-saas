@@ -4,6 +4,7 @@ import { Clock, KeyRound, MailCheck, RotateCw, ShieldCheck, UserCog, X } from 'l
 import { adminGet, ago, message } from '../adminApi';
 import axios from 'axios';
 import { Banner, Button, Chip, SearchInput, SectionHeader, Spinner, card } from '../ui';
+import SlackStaff from './SlackStaff';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -82,6 +83,7 @@ export default function AccessTab({ notify, confirm }) {
   if (!matrix) return error ? <Banner>{error}</Banner> : <Spinner />;
   const roles = Object.keys(matrix.roles);
   return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
       <section className={`${card} xl:col-span-2 overflow-hidden`}>
         <SectionHeader title="Access control" subtitle={q ? 'Search results' : 'People with a staff role. Search by email to add someone.'}>
@@ -165,6 +167,8 @@ export default function AccessTab({ notify, confirm }) {
         </ul>
         <p className="text-xs text-slate-500 flex gap-1.5"><ShieldCheck size={14} className="shrink-0" />A role starts only when the person accepts the emailed invitation. Staff must also turn on two-step verification before the console opens for them. The department only groups people in My team; it never changes what they can open.</p>
       </aside>
+    </div>
+    <SlackStaff notify={notify} />
     </div>
   );
 }

@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     EMAILS_FROM_NAME: str = "Baalebos Cloud"
     # Help & support: new requests are alerted here and replies come from it.
     SUPPORT_EMAIL: str = "support@baalebo.xyz"
+    # Slack for staff (services/slack_staff.py). Bot token (xoxb-...) and the app's signing secret.
+    SLACK_BOT_TOKEN: str = ""
+    SLACK_SIGNING_SECRET: str = ""
     FRONTEND_URL: str = "https://www.baalebo.xyz"
     # Employer portal address (e.g. https://employer.baalebo.xyz). Empty = employer links use FRONTEND_URL.
     EMPLOYER_URL: str = ""

@@ -70,10 +70,25 @@ def invite_link(raw: str) -> str:
     return f"{settings.FRONTEND_URL.rstrip('/')}/staff-invite?token={raw}"
 
 
-def invitation_message(name: str | None, role: str, invited_by: str | None, raw: str) -> tuple[str, str]:
-    from backend.app.services.role_emails import ROLE_GUIDE
+def _slack_block(slack: dict | None) -> str:
+    if not slack or not slack.get('link'):
+        return ''
+    where = (f'You will be added to <strong>#{html.escape(slack["channel"])}</strong>, your department\'s channel, '
+             'automatically once you have joined and accepted this invitation.' if slack.get('channel')
+             else 'Once you have joined, you will be added to your department\'s channel.')
+    return ('<div style="margin-top:20px;padding:14px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">'
+            '<p style="color:#0f172a;font-size:14px;font-weight:600;margin:0 0 4px;">Join the team on Slack</p>'
+            f'<p style="color:#475569;font-size:13px;line-height:1.5;margin:0 0 10px;">The team works in Slack. Join '
+            f'with this email address. {where}</p>'
+            f'<a href="{html.escape(slack["link"])}" style="background:#4a154b;color:#fff;text-decoration:none;'
+            'font-weight:600;padding:9px 16px;border-radius:10px;display:inline-block;font-size:13px;">Join Baalebos on Slack</a></div>')
+
+
+def invitation_message(name: str | None, role: str, invited_by: str | None, raw: str,
+                       slack: dict | None = None) -> tuple[str, str]:
+    from backend.app.services.role_emails import ROLE_GUIDE, _fallback_label
     from backend.app.services.support import _layout
-    guide = ROLE_GUIDE.get(role) or {'label': role, 'summary': 'A staff role on Baalebos.', 'can': []}
+    guide = ROLE_GUIDE.get(role) or {'label': _fallback_label(role), 'summary': 'A staff role on Baalebos.', 'can': []}
     first = html.escape(name.split()[0]) if name else 'there'
     by = html.escape(invited_by) if invited_by else 'The Baalebos owner'
     can = ''.join(f'<li style="margin:4px 0;">{html.escape(item)}</li>' for item in guide['can'])
@@ -88,13 +103,14 @@ def invitation_message(name: str | None, role: str, invited_by: str | None, raw:
               f'pages open.</p>'
               f'<p style="margin:20px 0 0;"><a href="{link}" style="background:#059669;color:#fff;text-decoration:none;'
               f'font-weight:600;padding:11px 18px;border-radius:10px;display:inline-block;">Review and accept the invitation</a></p>'
-              f'<p style="color:#94a3b8;font-size:12px;margin-top:18px;">This link works once and expires in {INVITE_DAYS} days. '
+            + _slack_block(slack)
+            + f'<p style="color:#94a3b8;font-size:12px;margin-top:18px;">This link works once and expires in {INVITE_DAYS} days. '
               f'If you were not expecting it, ignore this email or tell us at {html.escape(settings.SUPPORT_EMAIL)}.</p>')
     return f'You are invited to join Baalebos as {guide["label"]}', _layout(f'Invitation: {guide["label"]}', body)
 
 
-def send(email: str, name: str | None, role: str, invited_by: str | None, raw: str) -> bool:
+def send(email: str, name: str | None, role: str, invited_by: str | None, raw: str, slack: dict | None = None) -> bool:
     """Background task. Never raises."""
     from backend.app.services.support import _deliver
-    subject, body = invitation_message(name, role, invited_by, raw)
+    subject, body = invitation_message(name, role, invited_by, raw, slack)
     return _deliver(email, subject, body, reply_to=settings.SUPPORT_EMAIL)
