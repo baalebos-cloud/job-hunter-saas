@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import get_db
 from backend.app.dependencies.auth import get_current_user
-from backend.app.dependencies.plan_guard import is_plan_exempt, own_plan, team_owner
+from backend.app.dependencies.plan_guard import is_plan_exempt, own_plan, paid_plan, team_owner
+from backend.app.services.complimentary import active_grant, better
 from backend.app.models.user import User
 from backend.app.models.subscription import Subscription, PLANS
 
@@ -55,34 +56,43 @@ def get_billing_status(
         db.commit()
 
     exempt = is_plan_exempt(current_user)   # verified admins / the owner: Enterprise for life
-    if exempt:
-        plan_info = PLANS["enterprise"]
+    paid = paid_plan(db, current_user)       # what the account pays for; a grant never changes it
+    grant = None if exempt else active_grant(db, current_user.id)
+    plan = better(paid, grant)
+    complimentary = grant is not None and plan == grant.plan and plan != paid
     # Members of an Enterprise team use the owner's plan; their own subscription is untouched.
-    owner = None if exempt or own_plan(db, current_user) == "enterprise" else team_owner(db, current_user)
+    owner = None if exempt or plan == "enterprise" else team_owner(db, current_user)
     via_team = owner is not None
-    if via_team:
-        plan_info = PLANS["enterprise"]
+    if exempt or via_team:
+        plan = "enterprise"
+        complimentary = False
+    elif not complimentary:
+        plan = sub.plan or "free"            # unchanged: the subscription as Stripe left it
+    plan_info = PLANS.get(plan, PLANS["free"])
     unlimited = exempt or via_team
     scans_limit = -1 if unlimited else plan_info["scans_per_month"]
     # Free scans are shared with other free accounts from the same network or device.
     from backend.app.dependencies.plan_guard import shared_free_scans
-    shared = shared_free_scans(db, current_user) if scans_limit != -1 and sub.plan == "free" else 0
+    shared = shared_free_scans(db, current_user) if scans_limit != -1 and plan == "free" else 0
     scans_left  = max(0, scans_limit - sub.scans_this_month - shared) if scans_limit != -1 else -1
 
     return {
-        "plan":             "enterprise" if unlimited else sub.plan,
+        "plan":             plan,
         "plan_name":        plan_info["name"],
-        "status":           "active" if unlimited else sub.status,
+        "status":           "active" if unlimited or complimentary else sub.status,
         "lifetime":         exempt,         # never billed, never expires
+        "paid_plan":        "enterprise" if exempt else (sub.plan or "free"),   # what Stripe bills
+        "complimentary":    ({"plan": grant.plan, "expires_at": grant.expires_at.isoformat()}
+                             if complimentary else None),
         "scans_this_month": sub.scans_this_month + shared,
         "scans_shared":     shared,         # used by other accounts on this network/device
         "scans_limit":      scans_limit,    # -1 = unlimited
         "scans_left":       scans_left,     # -1 = unlimited
-        "is_pro":           unlimited or sub.plan in ("pro", "enterprise"),
+        "is_pro":           unlimited or plan in ("pro", "enterprise"),
         "plan_exempt":      exempt,
-        "price_monthly":    0 if unlimited else plan_info["price"],
-        "via_team":         ({"owner_name": owner.full_name or owner.email.split("@")[0], "owner_email": owner.email}
-                             if via_team else None),
+        "price_monthly":    0 if unlimited or complimentary else plan_info["price"],
+        # The owner's name only: members never see the owner's email address.
+        "via_team":         {"owner_name": (owner.full_name or "").strip() or "The team owner"} if via_team else None,
     }
 
 

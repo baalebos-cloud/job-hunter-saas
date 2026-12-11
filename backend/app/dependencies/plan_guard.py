@@ -35,10 +35,18 @@ def effective_plan(user, stored_plan: str | None, status: str | None = "active")
     return stored_plan if stored_plan and status == "active" else "free"
 
 
-def own_plan(db: Session, user) -> str:
-    """The plan this account holds by itself (its own subscription or the owner role)."""
+def paid_plan(db: Session, user) -> str:
+    """The plan this account pays for (its subscription), or the owner role's plan."""
     sub = db.query(Subscription).filter(Subscription.user_id == user.id).first()
     return effective_plan(user, sub.plan if sub else None, sub.status if sub else None)
+
+
+def own_plan(db: Session, user) -> str:
+    """The plan this account holds by itself: what it pays for, or a higher
+    complimentary plan while one is active. A grant never changes the subscription."""
+    from backend.app.services.complimentary import active_grant, better
+    paid = paid_plan(db, user)
+    return paid if paid == OWNER_PLAN else better(paid, active_grant(db, user.id))
 
 
 def team_owner(db: Session, user):
@@ -51,7 +59,8 @@ def team_owner(db: Session, user):
     if not row:
         return None
     owner = db.get(User, row.owner_id)
-    return owner if owner and own_plan(db, owner) == "enterprise" else None
+    # Only a paid (or lifetime) Enterprise plan carries a team; a complimentary one does not.
+    return owner if owner and paid_plan(db, owner) == "enterprise" else None
 
 
 def plan_for(db: Session, user) -> str:
@@ -117,7 +126,7 @@ def require_scan_quota(
     if _unlimited(db, current_user):
         return current_user
     sub = _get_or_create_sub(current_user.id, db)
-    plan_info = PLANS.get(sub.plan if sub.status == "active" else "free", PLANS["free"])
+    plan_info = PLANS.get(own_plan(db, current_user), PLANS["free"])
 
     # Reset count at the start of a new month
     now = datetime.utcnow()
@@ -180,7 +189,7 @@ def consume_scan(user_id, db):
         return  # unlimited: nothing to count against a quota
     sub = db.query(Subscription).filter(Subscription.user_id == user_id).with_for_update().first()
     if not sub: raise HTTPException(409, "Subscription not initialized")
-    limit = PLANS.get(sub.plan if sub.status == 'active' else 'free', PLANS['free'])['scans_per_month']
+    limit = PLANS.get(own_plan(db, db.get(User, user_id)), PLANS['free'])['scans_per_month']
     if _free_limit_reached(db, db.get(User, user_id), sub, limit)[0]:
         raise HTTPException(403, "Monthly scan limit reached")
     sub.scans_this_month += 1
@@ -193,5 +202,5 @@ def remaining_scans(user_id, db):
     sub = db.query(Subscription).filter(Subscription.user_id == user_id).first()
     if not sub:
         return None
-    limit = PLANS.get(sub.plan if sub.status == 'active' else 'free', PLANS['free'])['scans_per_month']
+    limit = PLANS.get(own_plan(db, db.get(User, user_id)), PLANS['free'])['scans_per_month']
     return None if limit == -1 else max(limit - _free_limit_reached(db, db.get(User, user_id), sub, limit)[1], 0)

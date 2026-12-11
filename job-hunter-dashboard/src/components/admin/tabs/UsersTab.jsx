@@ -1,5 +1,6 @@
+/* eslint-disable react/prop-types -- the project does not use the prop-types package */
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Briefcase, Download, KeyRound, LogOut, PauseCircle, PlayCircle, Trash2, X } from 'lucide-react';
+import { Activity, Briefcase, Download, Gift, KeyRound, LogOut, PauseCircle, PlayCircle, Trash2, X } from 'lucide-react';
 import { adminDelete, adminGet, adminPatch, adminPost, ago, device, downloadCsv, eventTone, initials, message, num, when } from '../adminApi';
 import { NetworkChip } from '../NetworkInfo';
 import { Banner, Button, Chip, Empty, Menu, Pager, SearchInput, Segmented, Select, Spinner, Td, Th, card } from '../ui';
@@ -7,7 +8,7 @@ import { Banner, Button, Chip, Empty, Menu, Pager, SearchInput, Segmented, Selec
 const ROLE = {
   super_admin: ['Super admin', 'violet'], security_auditor: ['Security auditor', 'violet'], engineering_lead: ['Engineering lead', 'violet'],
   compliance_officer: ['Compliance officer', 'violet'], general_counsel: ['General Counsel', 'violet'],
-  legal_counsel: ['Legal counsel', 'violet'], privacy_officer: ['Privacy Officer', 'violet'], legal_viewer: ['Legal viewer', 'violet'], viewer: ['Viewer', 'violet'], employer: ['Employer', 'blue'], candidate: ['Candidate', 'slate'],
+  legal_counsel: ['Legal counsel', 'violet'], privacy_officer: ['Privacy Officer', 'violet'], legal_viewer: ['Legal viewer', 'violet'], viewer: ['Viewer', 'violet'], qa_analyst: ['AI evaluation & QA analyst', 'violet'], employer: ['Employer', 'blue'], candidate: ['Candidate', 'slate'],
 };
 const STATUS = {
   active: ['Active', 'green'], suspended: ['Suspended', 'red'], unverified: ['Unverified', 'slate'],
@@ -17,6 +18,62 @@ const REASON = {
   same_email: 'Same email address (ignoring dots, +tags and capitals)', same_phone: 'Same phone number',
   same_signup_ip: 'Several sign-ups from one IP address this week',
 };
+
+const PERIODS = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [180, '6 months'], [365, '1 year']];
+const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+// Owner gives an account Pro or Enterprise for a set time. The account's subscription is not
+// touched: anything it pays for continues, and the grant simply ends on its date.
+function PlanDialog({ user, onClose, onDone }) {
+  const [plan, setPlan] = useState(user.complimentary?.plan || 'pro');
+  const [days, setDays] = useState(30);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const ends = new Date(Date.now() + days * 86400000);
+  const save = async () => {
+    setBusy(true); setError('');
+    try { const r = await adminPost(`/admin/users/${user.id}/complimentary-plan`, { plan, days, reason }); onDone(r.message); }
+    catch (err) { setError(message(err, 'Could not give this plan.')); setBusy(false); }
+  };
+  const field = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/30 p-4" role="dialog" aria-modal="true" aria-label="Give a complimentary plan" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-xl p-5 grid gap-4" onClick={e => e.stopPropagation()}>
+        <div><h2 className="font-semibold text-slate-900">Give a complimentary plan</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{user.full_name || user.email} · now on {user.plan || 'free'}</p></div>
+        <div><div className="text-xs font-semibold text-slate-600 mb-1">Plan</div>
+          <Segmented size="md" value={plan} onChange={setPlan} options={[['pro', 'Pro'], ['enterprise', 'Enterprise']]} /></div>
+        <div><label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="comp-days">For</label>
+          <select id="comp-days" className={field} value={days} onChange={e => setDays(Number(e.target.value))}>
+            {PERIODS.map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select>
+          <p className="text-xs text-slate-500 mt-1">Ends {day(ends.toISOString())}. It ends by itself; you can also end it early.</p></div>
+        <div><label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="comp-reason">Reason (kept in the audit log)</label>
+          <input id="comp-reason" className={field} maxLength={300} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. QA analyst test account" /></div>
+        <ul className="text-xs text-slate-600 grid gap-1 rounded-lg bg-slate-50 ring-1 ring-slate-100 p-3">
+          <li>No payment is taken and their subscription is not changed.</li>
+          <li>If they already pay for a higher plan, they keep it.</li>
+          <li>A complimentary Enterprise plan does not include a team.</li>
+          {user.complimentary && <li>This replaces their current complimentary {user.complimentary.plan} plan.</li>}
+        </ul>
+        {error && <Banner onClose={() => setError('')}>{error}</Banner>}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" icon={Gift} busy={busy} disabled={reason.trim().length < 3} onClick={save}>Give {plan === 'pro' ? 'Pro' : 'Enterprise'}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlanCell({ u }) {
+  if (u.plan_lifetime) return <Chip tone="violet" title="Enterprise for life: unlimited, never billed">Enterprise · Lifetime</Chip>;
+  if (u.complimentary) {
+    return <Chip tone="green" title={`Complimentary: ${u.complimentary.reason}. Pays for: ${u.paid_plan}`}>
+      <span className="capitalize">{u.plan}</span> · Complimentary until {day(u.complimentary.expires_at)}</Chip>;
+  }
+  return <span className="capitalize">{u.plan || '—'}</span>;
+}
 
 function ActivityDrawer({ user, onClose }) {
   const [events, setEvents] = useState(null);
@@ -130,6 +187,7 @@ export default function UsersTab({ notify, confirm, focus, duplicateCount, onCha
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [activity, setActivity] = useState(null);
+  const [granting, setGranting] = useState(null);
   const [exporting, setExporting] = useState(false);
 
   const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
@@ -144,6 +202,10 @@ export default function UsersTab({ notify, confirm, focus, duplicateCount, onCha
     onConfirm: async (reason) => { const r = await opts.call(reason); notify(r.message || 'Done'); await load(); onChanged(); } });
   const actions = (u) => [
     { label: 'View security activity', icon: Activity, onClick: () => setActivity(u) },
+    !u.plan_lifetime && u.role !== 'employer' && { label: u.complimentary ? 'Change complimentary plan…' : 'Give complimentary plan…', icon: Gift, onClick: () => setGranting(u) },
+    u.complimentary && { label: 'End complimentary plan', icon: Gift, onClick: () => run({ title: `End the complimentary ${u.complimentary.plan} plan for ${u.email}?`,
+      confirmLabel: 'End plan', body: 'They go back to the plan they pay for, straight away. Their subscription is not changed.',
+      call: () => adminDelete(`/admin/users/${u.id}/complimentary-plan`) }) },
     { label: 'Sign out everywhere', icon: LogOut, onClick: () => run({ title: `Sign ${u.email} out everywhere?`, confirmLabel: 'Sign out',
       body: 'Every session on every device ends immediately. They can sign in again.', call: () => adminPost(`/admin/users/${u.id}/sign-out`) }) },
     { label: 'Force password reset', icon: KeyRound, onClick: () => run({ title: `Force ${u.email} to reset their password?`, confirmLabel: 'Force reset',
@@ -200,9 +262,7 @@ export default function UsersTab({ notify, confirm, focus, duplicateCount, onCha
                           <div className="text-xs text-slate-500 truncate">{u.email}{u.company_name ? ` · ${u.company_name}` : ''}</div></div>
                       </div></Td>
                       <Td><Chip tone={roleTone}>{roleLabel}</Chip></Td>
-                      <Td>{u.plan_lifetime
-                        ? <Chip tone="violet" title="Enterprise for life: unlimited, never billed">Enterprise · Lifetime</Chip>
-                        : <span className="capitalize">{u.plan || '—'}</span>}</Td>
+                      <Td><PlanCell u={u} /></Td>
                       <Td><div className="flex flex-wrap gap-1"><Chip tone={statusTone} title={u.suspended_reason || ''}>{statusLabel}</Chip>
                         {u.mfa_enabled && <Chip tone="green">2FA</Chip>}{u.force_password_reset && <Chip tone="amber">Reset required</Chip>}</div></Td>
                       <Td className="text-slate-600 whitespace-nowrap" title={u.last_login_ip || ''}>{u.last_login_at ? <>{ago(u.last_login_at)}{u.last_login_location ? ` · ${u.last_login_network === 'hosting' ? 'VPN exit · ' : ''}${u.last_login_location}` : ''}
@@ -219,6 +279,8 @@ export default function UsersTab({ notify, confirm, focus, duplicateCount, onCha
         </div>
       )}
       {activity && <ActivityDrawer user={activity} onClose={() => setActivity(null)} />}
+      {granting && <PlanDialog user={granting} onClose={() => setGranting(null)}
+        onDone={async (msg) => { setGranting(null); notify(msg); await load(); onChanged(); }} />}
       {data && view === 'all' && <p className="text-xs text-slate-500">{num(data.total)} account(s) match.</p>}
     </div>
   );

@@ -44,6 +44,7 @@ import PublicPage from './components/site/PublicPage'
 const StudioPage = lazy(() => import('./studio/ui/StudioPage'))
 import { captureFirstTouch, captureVisitSource } from './lib/attribution'
 import TeamSettings from './components/team/TeamSettings'
+import { hasConsoleAccess } from './lib/consoleAccess'
 import ApiKeys from './components/developers/ApiKeys'
 import ApiDocs from './components/developers/ApiDocs'
 import BrandingSettings from './components/branding/BrandingSettings'
@@ -91,8 +92,7 @@ function RequireRole({ role, children }) {
   )
 
   const GOVERNANCE = ['metrics:read', 'audit:read', 'users:read', 'reports:read']
-  const CONSOLE = ['admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read', 'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'matters:read', 'finance:read']
-  const hasAccess = role === 'admin' ? (profile?.is_admin || (profile?.permissions || []).some(p => CONSOLE.includes(p)))
+  const hasAccess = role === 'admin' ? (profile?.is_admin || hasConsoleAccess(profile))
     : role === 'governance' ? (profile?.permissions || []).some(p => GOVERNANCE.includes(p))
     : (profile?.is_admin || profile?.is_hr)
   // On the employer address, "/" opens the portal, so send people without access to sign-in instead.

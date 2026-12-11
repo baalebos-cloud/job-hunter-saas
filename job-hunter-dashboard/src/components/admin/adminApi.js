@@ -10,6 +10,8 @@ export const adminPost = (path, body = {}, config = {}) =>
 export const adminPut = (path, body = {}) => axios.put(`${API}${path}`, body, { headers: headers() }).then(r => r.data);
 export const adminPatch = (path, body = {}) => axios.patch(`${API}${path}`, body, { headers: headers() }).then(r => r.data);
 export const adminDelete = (path) => axios.delete(`${API}${path}`, { headers: headers() }).then(r => r.data);
+// A protected file (for example a screenshot) as a Blob, sent with the bearer token.
+export const adminBlob = (path) => axios.get(`${API}${path}`, { headers: headers(), responseType: 'blob' }).then(r => r.data);
 
 // True when the console refused access until two-step verification is on.
 export const needsMfaEnrollment = (err) => err?.response?.status === 403

@@ -55,12 +55,15 @@ PERMISSIONS = {
     'ambassadors:manage': 'Ambassadors: review applications, record training, set terms and tiers, record rewards (contains personal data)',
     'partners:read': 'Partnerships: the partner pipeline, follow-up dates, Legal review status and results (no contact details)',
     'partners:manage': 'Partnerships: add partners, move them through the pipeline, contact details and notes (contains personal data)',
+    'qa:read': 'AI Evaluation & QA: test cases, test runs, findings, the AI quality rubric and the monthly summary (test data only)',
+    'qa:manage': 'AI Evaluation & QA: write test cases, log test runs, report findings with screenshots and confirm fixes',
+    'qa:triage': 'AI Evaluation & QA: accept or reject findings, set severity, mark them fixed and close them',
 }
 
 # Any of these opens the Owner console; each tab still checks its own permission.
 CONSOLE_PERMISSIONS = ('admin:access', 'analytics:read', 'growth:read', 'campaigns:read', 'content:read',
                        'support:manage', 'users:manage_roles', 'legal:read', 'legal:manage', 'compliance:read', 'privacy:manage', 'matters:read', 'finance:read',
-                       'marketing:read', 'community:read', 'ambassadors:read', 'partners:read')
+                       'marketing:read', 'community:read', 'ambassadors:read', 'partners:read', 'qa:read')
 
 DEFAULT_MATRIX = {
     'super_admin': ('Full platform administration', sorted(PERMISSIONS)),
@@ -109,6 +112,8 @@ DEFAULT_MATRIX = {
     'finance_manager': ('Finance: revenue, subscriptions and the accounts behind payment problems',
                         ['finance:read', 'finance:customers', 'reports:read']),
     'finance_analyst': ('Finance: revenue and subscription totals (no personal data)', ['finance:read']),
+    'qa_analyst': ('AI Evaluation & QA: tests the product and checks the quality of AI output (test data only)',
+                   ['qa:read', 'qa:manage']),
 }
 ROLES = tuple(DEFAULT_MATRIX)
 # super_admin must always be able to administer roles (no lock-out).
