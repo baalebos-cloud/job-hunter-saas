@@ -85,6 +85,18 @@ def set_channel(department: str, body: ChannelIn, db: Session = Depends(get_db),
         raise HTTPException(409, 'Add SLACK_BOT_TOKEN on Railway first.')
     _guard(lambda: svc.set_channel(db, department, body.channel_id), db)
     _audit(actor, 'channel_set', department=department, channel_id=body.channel_id)
+    if body.channel_id:
+        _guard(lambda: svc.sync_staff(db, department), db)    # add the department's staff straight away
+    return svc.overview(db)
+
+
+@console.post('/check-all')
+def check_all(db: Session = Depends(get_db), actor=Depends(require_permission('users:manage_roles'))):
+    """Check every staff member in Slack now, e.g. staff who joined before Slack was connected."""
+    if not svc.configured():
+        raise HTTPException(409, 'Add SLACK_BOT_TOKEN on Railway first.')
+    checked = _guard(lambda: svc.sync_staff(db), db)
+    _audit(actor, 'all_checked', checked=checked)
     return svc.overview(db)
 
 

@@ -4,11 +4,11 @@
 // their department's channel, moves them if their department changes and removes them with
 // their role. Slack only allows email invites from Enterprise Grid apps, hence the link.
 import { useCallback, useEffect, useState } from 'react';
-import { Hash, Link2, RotateCw, Slack } from 'lucide-react';
+import { Hash, Link2, RotateCw, Slack, UserCheck } from 'lucide-react';
 import { adminGet, adminPost, adminPut, message } from '../adminApi';
 import { Banner, Button, Chip, SectionHeader, Spinner, card } from '../ui';
 
-const TONE = { waiting: 'amber', added: 'green', removed: 'slate', no_channel: 'slate', error: 'red' };
+const TONE = { unchecked: 'slate', waiting: 'amber', added: 'green', removed: 'slate', no_channel: 'slate', error: 'red' };
 const field = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40';
 const EVENTS_URL = 'https://api.baalebo.xyz/api/v1/integrations/slack/events';
 
@@ -52,6 +52,7 @@ export default function SlackStaff({ notify }) {
     link.trim() ? 'Invite link saved. New staff invitations will include it.' : 'Invite link removed.');
   const setChannel = (dept, id) => run(dept.key, () => adminPut(`/rbac/slack/channels/${dept.key}`, { channel_id: id || null }),
     id ? `${dept.label} now uses #${data.channels.find(c => c.id === id)?.name}.` : `${dept.label} has no channel now.`);
+  const checkAll = () => run('all', () => adminPost('/rbac/slack/check-all'), 'Checked everyone in Slack.');
   const retry = (m) => run(`m${m.user_id}`, () => adminPost(`/rbac/slack/members/${m.user_id}/sync`), `Tried again for ${m.name}.`);
   return (
     <section className={card}>
@@ -90,7 +91,11 @@ export default function SlackStaff({ notify }) {
           <p className="text-[11px] text-slate-500 mt-2">Private channels appear here once you invite the bot: type /invite @Baalebos Bot in the channel.</p>
         </div>
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Staff in Slack</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Staff in Slack</h3>
+            {data.configured && data.members.length > 0 && (
+              <Button size="sm" variant="ghost" icon={UserCheck} busy={busy === 'all'} onClick={checkAll}>Check everyone now</Button>)}
+          </div>
           {data.members.length === 0 ? <p className="text-sm text-slate-500">No staff yet.</p> : (
             <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-100">
               {data.members.map(m => (
