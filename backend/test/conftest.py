@@ -19,3 +19,17 @@ def _drain_audit_queue():
     from backend.app.services import audit
     audit.flush()
     yield
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_teardown(item, nextitem):
+    """Finish queued audit writes before any fixture is torn down.
+
+    Test fixtures share one in-memory SQLite connection (StaticPool) and close it
+    with engine.dispose() at teardown. The audit writer thread writes to that same
+    connection, so closing it mid-write crashes the interpreter (segfault in
+    sqlite). Draining here, ahead of fixture teardown, makes every fixture safe
+    without each test file having to remember audit.flush().
+    """
+    from backend.app.services import audit
+    audit.flush()
